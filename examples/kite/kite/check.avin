@@ -67,7 +67,7 @@ fits(t, want) | t == want = true
 fits(NeverT, _) = true
 fits(ErrorT, _) = true
 fits(_, ErrorT) = true
-fits(ArrayT(a, n), ArrayT(b, k)) = n == k && fits(a, b)
+fits(ArrayT(a, n), ArrayT(b, k)) = n == k and fits(a, b)
 fits(_, _) = false
 
 // The type both of two branches fit, if there is one.
@@ -206,7 +206,7 @@ class Checker(m: Module)
             Alias(target) -> resolve(target)
             _ -> ErrorT
         resolving = saved
-        if !aliases.contains(n) then aliases = aliases.updated(n, t)
+        if not aliases.contains(n) then aliases = aliases.updated(n, t)
         aliases(n)
 
     // The values: imported modules, functions, records' names and variants, each name once.
@@ -247,7 +247,7 @@ class Checker(m: Module)
     private checkMain() = functions.get("main") match
         None -> report("a program needs `fn main()`", m.at)
         Some(f) ->
-            if !f.params.isEmpty then report("`main` takes no parameters", f.at)
+            if not f.params.isEmpty then report("`main` takes no parameters", f.at)
             if f.result != UnitT then report("`main` returns nothing", f.at)
 
     private checkFunction(f: Function)
@@ -278,14 +278,14 @@ class Checker(m: Module)
             _ -> false
 
     private unknownName(n: string, at: Position)
-        if builtinType(n).isDefined || typeDecls.contains(n) then report(s"`$n` is a type, not a value", at)
+        if builtinType(n).isDefined or typeDecls.contains(n) then report(s"`$n` is a type, not a value", at)
         elif builtinModule(n) then report(s"`$n` is not imported; add `import $n`", at)
         else report(s"unknown name `$n`", at)
 
     // The type `t` checked against `want`, reported where it does not fit. Wanting `()` is how a
     // statement's value is discarded, so anything fits it: no type a program writes is `()`.
     private expectFits(t: Ty, want: Ty, at: Position) -> Ty
-        if want != UnitT && !fits(t, want) then report(s"expected `${showTy(want)}`, found `${showTy(t)}`", at)
+        if want != UnitT and not fits(t, want) then report(s"expected `${showTy(want)}`, found `${showTy(t)}`", at)
         want
 
     // The type of `e`. Where a type is wanted, a block, an `if` and a `match` pass it on to the
@@ -313,7 +313,7 @@ class Checker(m: Module)
 
     private condition(c: Expr)
         val t = check(c, None)
-        if !fits(t, BoolT) then report(s"a condition must be a `bool`, not `${showTy(t)}`", startOf(c))
+        if not fits(t, BoolT) then report(s"a condition must be a `bool`, not `${showTy(t)}`", startOf(c))
 
     private ifExpr(c: Expr, t: Expr, o: Option[Expr], at: Position, want: Option[Ty]) -> Ty
         condition(c)
@@ -398,7 +398,7 @@ class Checker(m: Module)
             Wild ->
                 val used = rows.map(row -> row(0)).collect(match Ctor(k, _) -> k)
                 val all = ctors(t)
-                val complete = all.exists(cs -> !cs.isEmpty && cs.forall(c -> used.contains(c.key)))
+                val complete = all.exists(cs -> not cs.isEmpty and cs.forall(c -> used.contains(c.key)))
                 if complete
                     for c in all.get
                         val n = c.parts.length
@@ -407,7 +407,7 @@ class Checker(m: Module)
                             None -> ()
                     return None
                 useful(defaults(rows), v.drop(1), tys.drop(1)).map(w ->
-                    val unused = all.flatMap(cs -> cs.find(c -> !used.contains(c.key)))
+                    val unused = all.flatMap(cs -> cs.find(c -> not used.contains(c.key)))
                     val missing: Pat = if used.isEmpty then Wild else unused.map(c -> Ctor(c.key, wilds(c.parts.length))).getOrElse(Wild)
                     Vector(missing) ++ w)
 
@@ -495,9 +495,9 @@ class Checker(m: Module)
         Unary(op, x, at) ->
             val t = check(x, None)
             if op == "!"
-                if !fits(t, BoolT) then report(s"`!` needs a `bool`, not `${showTy(t)}`", at)
+                if not fits(t, BoolT) then report(s"`!` needs a `bool`, not `${showTy(t)}`", at)
                 BoolT
-            elif t == IntT || t == FloatT || t == ErrorT || t == NeverT then t
+            elif t == IntT or t == FloatT or t == ErrorT or t == NeverT then t
             else
                 report(s"`-` needs an `i64` or an `f64`, not `${showTy(t)}`", at)
                 ErrorT
@@ -535,18 +535,18 @@ class Checker(m: Module)
 
     // What an operator makes of operands of type `t`, reported where it takes no such operands.
     private operands(op: string, shown: string, t: Ty, at: Position) -> Ty
-        if t == ErrorT || t == NeverT then return if isComparison(op) then BoolT else t
+        if t == ErrorT or t == NeverT then return if isComparison(op) then BoolT else t
         op match
             "==" | "!=" -> BoolT
             "<" | "<=" | ">" | ">=" ->
-                if t != IntT && t != FloatT && t != StrT then report(s"`$shown` needs `i64`, `f64` or `string` operands, not `${showTy(t)}`", at)
+                if t != IntT and t != FloatT and t != StrT then report(s"`$shown` needs `i64`, `f64` or `string` operands, not `${showTy(t)}`", at)
                 BoolT
             "+" ->
-                if t == IntT || t == FloatT || t == StrT then return t
+                if t == IntT or t == FloatT or t == StrT then return t
                 report(s"`$shown` needs `i64`, `f64` or `string` operands, not `${showTy(t)}`", at)
                 ErrorT
             _ ->
-                if t == IntT || t == FloatT then return t
+                if t == IntT or t == FloatT then return t
                 report(s"`$shown` needs `i64` or `f64` operands, not `${showTy(t)}`", at)
                 ErrorT
 
@@ -555,7 +555,7 @@ class Checker(m: Module)
         _ -> false
 
     private binary(op: string, l: Expr, r: Expr, at: Position) -> Ty
-        if op == "&&" || op == "||"
+        if op == "&&" or op == "||"
             check(l, Some(BoolT))
             check(r, Some(BoolT))
             return BoolT
@@ -586,7 +586,7 @@ class Checker(m: Module)
                     "i64" -> conversion(n, IntT, args, at)
                     "f64" -> conversion(n, FloatT, args, at)
                     _ ->
-                        if builtinType(n).isDefined || typeDecls.contains(n) then report(s"`$n` is a type, not a function", at)
+                        if builtinType(n).isDefined or typeDecls.contains(n) then report(s"`$n` is a type, not a function", at)
                         elif builtinModule(n) then report(s"`$n` is not imported; add `import $n`", at)
                         else report(s"unknown function `$n`", at)
                         unchecked(args)
@@ -635,15 +635,15 @@ class Checker(m: Module)
                         if given(i) then report(s"`$name` is given twice", startOf(a.value))
                         given(i) = true
                         check(a.value, Some(params(i).ty))
-        if !tooMany
+        if not tooMany
             for (p, i) in params.zipWithIndex
-                if !given(i) then report(s"no argument for `${p.name}`", at)
+                if not given(i) then report(s"no argument for `${p.name}`", at)
 
     private conversion(n: string, result: Ty, args: List[Arg], at: Position) -> Ty
         args match
             Cons(Arg(None, x), Nil) ->
                 val t = check(x, None)
-                if t != IntT && t != FloatT && t != ErrorT && t != NeverT then report(s"`$n` converts an `i64` or an `f64`, not `${showTy(t)}`", startOf(x))
+                if t != IntT and t != FloatT and t != ErrorT and t != NeverT then report(s"`$n` converts an `i64` or an `f64`, not `${showTy(t)}`", startOf(x))
             _ ->
                 report(s"`$n(…)` takes one argument, unnamed", at)
                 unchecked(args)

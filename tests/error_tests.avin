@@ -16,7 +16,7 @@ lazy val labelled: Parser[List[long]] = literal("[") ~> repsep(number.withFailur
 
 lazy val keyword: Parser[string] = literal("let") | literal("var")
 
-lazy val name: Parser[string] = ident.filter(n -> n != "let" && n != "var").withFailureMessage("name that is not a keyword")
+lazy val name: Parser[string] = ident.filter(n -> n != "let" and n != "var").withFailureMessage("name that is not a keyword")
 
 @test("the error is at the furthest place reached, with everything expected there")
 furthest()

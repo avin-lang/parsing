@@ -108,7 +108,7 @@ names can call them.
     // The token `t`, expected as the reader describes it.
     private exactToken[E: Sendable](t: E) -> Rule[Tokens[E], E] = Rule(input ->
         val start = input.offset
-        if !input.atEnd() && input.first() == t
+        if not input.atEnd() and input.first() == t
             input.offset += 1
             input.readToken(start, input.describe(t))
             Some(t)
@@ -118,7 +118,7 @@ names can call them.
     private tokenWhere[E: Sendable](what: string, @sendable p: E -> bool) -> Rule[Tokens[E], E] = Rule(input ->
         if input.atEnd() then return input.fail(what)
         val t = input.first()
-        if !p(t) then return input.fail(what)
+        if not p(t) then return input.fail(what)
         input.offset += 1
         Some(t))
 

@@ -33,10 +33,10 @@ A name is what most programming languages call an identifier: a letter or `_` to
 letters, digits and `_`.
 
     // Whether `c` may begin a name: a letter or `_`.
-    private startsName(c: char) -> bool = c == '_' || c.isLetter
+    private startsName(c: char) -> bool = c == '_' or c.isLetter
 
     // Whether `c` may continue a name: a letter, a digit or `_`.
-    private continuesName(c: char) -> bool = c == '_' || c.isLetterOrDigit
+    private continuesName(c: char) -> bool = c == '_' or c.isLetterOrDigit
 
 ## Helpers for reading
 
@@ -48,19 +48,19 @@ trapping.
     private asciiAt(input: Input, at: int) -> char = char(int(input.source.byteAt(at)))
 
     // Whether the byte at `at` is the ASCII character `c`.
-    private byteIs(input: Input, at: int, c: char) -> bool = at < input.length && asciiAt(input, at) == c
+    private byteIs(input: Input, at: int, c: char) -> bool = at < input.length and asciiAt(input, at) == c
 
     // Moves past the characters `p` accepts.
     private skip(input: Input, p: char -> bool)
-        while !input.atEnd()
+        while not input.atEnd()
             val c = input.first()
-            if !p(c) then return
+            if not p(c) then return
             input.offset += width(c)
 
     // Moves past the ASCII digits, answering how many there were.
     private skipDigits(input: Input) -> int
         val start = input.offset
-        while !input.atEnd() && '0' <= asciiAt(input, input.offset) <= '9'
+        while not input.atEnd() and '0' <= asciiAt(input, input.offset) <= '9'
             input.offset += 1
         input.offset - start
 
@@ -82,7 +82,7 @@ same with the message worked out from the character that was refused, and `elem(
     elem(kind: string, @sendable p: char -> bool) -> Parser[char] = Parser(input ->
         if input.atEnd() then return input.fail(kind)
         val c = input.first()
-        if !p(c) then return input.fail(kind)
+        if not p(c) then return input.fail(kind)
         input.offset += width(c)
         Some(c))
 
@@ -94,7 +94,7 @@ same with the message worked out from the character that was refused, and `elem(
         val what = s"`$e`"
         val n = width(e)
         Parser(input ->
-            if !input.atEnd() && input.first() == e
+            if not input.atEnd() and input.first() == e
                 input.offset += n
                 Some(e)
             else input.fail(what))
@@ -104,7 +104,7 @@ same with the message worked out from the character that was refused, and `elem(
     acceptIf(@sendable p: char -> bool, @sendable err: char -> string) -> Parser[char] = Parser(input ->
         if input.atEnd() then return input.fail("character")
         val c = input.first()
-        if !p(c) then return input.fail(err(c))
+        if not p(c) then return input.fail(err(c))
         input.offset += width(c)
         Some(c))
 
@@ -134,7 +134,7 @@ reported at the character that differs.
         val chars = es.toList
         Parser(input ->
             for e in chars
-                if input.atEnd() || input.first() != e then return input.fail(s"`$e`")
+                if input.atEnd() or input.first() != e then return input.fail(s"`$e`")
                 input.offset += width(e)
             Some(chars))
 
@@ -153,7 +153,7 @@ refuses what follows reports the literal as expected, as `input.lavin` explains.
         val what = s"`$s`"
         val n = s.byteLength
         Parser(input ->
-            if !input.handleWhiteSpace() then return None
+            if not input.handleWhiteSpace() then return None
             val start = input.offset
             if input.source.startsWith(s, start)
                 input.offset += n
@@ -168,8 +168,8 @@ once, the first time it is used. Each answers the text it read.
 
     // A name, after white space: a letter, in any script, or `_`, then letters, digits and `_`.
     lazy val ident: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
-        if input.atEnd() || !startsName(input.first()) then return input.fail("identifier")
+        if not input.handleWhiteSpace() then return None
+        if input.atEnd() or not startsName(input.first()) then return input.fail("identifier")
         val start = input.offset
         skip(input, continuesName)
         Some(input.source.slice(start, input.offset)))
@@ -184,7 +184,7 @@ A whole number is an optional `-` and decimal digits.
 
     // An optional `-` and decimal digits, after white space.
     lazy val wholeNumber: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val start = input.offset
         if byteIs(input, start, '-') then input.offset += 1
         if skipDigits(input) == 0
@@ -197,9 +197,9 @@ A decimal number has digits, a `.` and digits, with one side of the point allowe
 
     // Digits with an optional `.` and digits after them, or a `.` and digits, after white space.
     lazy val decimalNumber: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val start = input.offset
-        if !unsignedDecimal(input) then return input.fail("decimal number")
+        if not unsignedDecimal(input) then return input.fail("decimal number")
         Some(input.source.slice(start, input.offset)))
 
     // Moves past `12`, `12.`, `12.5` or `.5`, answering whether there was one; the offset is unchanged
@@ -209,7 +209,7 @@ A decimal number has digits, a `.` and digits, with one side of the point allowe
         val whole = skipDigits(input)
         if byteIs(input, input.offset, '.')
             input.offset += 1
-            if skipDigits(input) == 0 && whole == 0
+            if skipDigits(input) == 0 and whole == 0
                 input.offset = start
                 return false
             return true
@@ -224,18 +224,18 @@ included, for the grammar to interpret.
     // An optional `-`, a decimal number, an optional exponent and an optional `f`, `F`, `d` or `D`,
     // after white space.
     lazy val floatingPointNumber: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val start = input.offset
         if byteIs(input, start, '-') then input.offset += 1
-        if !unsignedDecimal(input)
+        if not unsignedDecimal(input)
             input.offset = start
             return input.fail("floating-point number")
-        if byteIs(input, input.offset, 'e') || byteIs(input, input.offset, 'E')
+        if byteIs(input, input.offset, 'e') or byteIs(input, input.offset, 'E')
             val e = input.offset
             input.offset += 1
-            if byteIs(input, input.offset, '+') || byteIs(input, input.offset, '-') then input.offset += 1
+            if byteIs(input, input.offset, '+') or byteIs(input, input.offset, '-') then input.offset += 1
             if skipDigits(input) == 0 then input.offset = e
-        if byteIs(input, input.offset, 'f') || byteIs(input, input.offset, 'F') || byteIs(input, input.offset, 'd') || byteIs(input, input.offset, 'D')
+        if byteIs(input, input.offset, 'f') or byteIs(input, input.offset, 'F') or byteIs(input, input.offset, 'd') or byteIs(input, input.offset, 'D')
             input.offset += 1
         Some(input.source.slice(start, input.offset)))
 
@@ -251,9 +251,9 @@ before it. A wrong escape is reported at the character after the `\`.
     // `\r`, `\t` and `\u` and four hexadecimal digits, and no control character. The value is the text
     // as written, quotes included.
     lazy val stringLiteral: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val start = input.offset
-        if !byteIs(input, start, '"') then return input.fail("string")
+        if not byteIs(input, start, '"') then return input.fail("string")
         input.offset += 1
         loop
             if input.atEnd() then return input.fail("`\"`")
@@ -261,7 +261,7 @@ before it. A wrong escape is reported at the character after the `\`.
             if c == '"'
                 input.offset += 1
                 return Some(input.source.slice(start, input.offset))
-            if c < ' ' || c == '\u{7f}' then return input.fail("`\"`")
+            if c < ' ' or c == '\u{7f}' then return input.fail("`\"`")
             input.offset += 1
             if c == '\\' then escape(input)?)
 
@@ -275,7 +275,7 @@ before it. A wrong escape is reported at the character after the `\`.
             'u' ->
                 input.offset += 1
                 for _ in 0..<4
-                    if input.atEnd() || !isHexDigit(asciiAt(input, input.offset)) then return input.fail("hexadecimal digit")
+                    if input.atEnd() or not isHexDigit(asciiAt(input, input.offset)) then return input.fail("hexadecimal digit")
                     input.offset += 1
                 Some(())
             _ -> input.fail("escape")

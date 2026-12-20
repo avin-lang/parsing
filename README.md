@@ -333,7 +333,7 @@ is from then on.
 
 ```avin
 object Lexer: RegexParsers
-  override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' || c == '\t')) ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' or c == '\t')) ^^^ ()
   lazy val word: Parser[Tok] = spanned(ident) ^^ (s -> Word(s.value, s.start, s.end))
   lazy val line: Parser[List[Tok]] = (margin ^^ (m -> Mark(m))) ~ rep(word) ^^ (match (m, ts) -> m :: ts)
   lazy val lines: Parser[List[List[Tok]]] = repsep(line, lineBreak)

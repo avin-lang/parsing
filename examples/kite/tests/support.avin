@@ -28,5 +28,5 @@ file(text: string) -> string = shown(parseModule(text), showModule)
 // as `file` shows it.
 body(text: string) -> string
     val r = parseModule("module m\nfn f() {\n" + text + "\n}")
-    if !r.errors().isEmpty then return shown(r, showModule)
+    if not r.errors().isEmpty then return shown(r, showModule)
     showModule(r.get()).stripPrefix("(module m)\n(fn f () (block").stripSuffix(")").stripSuffix(")").trim

@@ -6,7 +6,7 @@ everything at the margin explains it.
 
     module kite
 
-    import dev.avinlang.parsing.{Input, ParseResult, Parser, Position, RegexParsers, acceptMatch, acceptSeq, chainl1, commit, elem, err, failure, guard, ident, literal, not, opt, recover, rep, rep1, rep1sep, success}
+    import dev.avinlang.parsing.{Input, ParseResult, Parser, Position, RegexParsers, acceptMatch, acceptSeq, chainl1, commit, elem, err, failure, guard, ident, literal, notFollowedBy, opt, recover, rep, rep1, rep1sep, success}
 
 The parser reads a whole file and answers a `Module` and every syntax error in it, each with its
 line and column. Expressions, statements and types can be parsed on their own too, which is how the tests
@@ -36,7 +36,7 @@ expression, at the end of the file.
     lazy val lineComment: Parser[unit] = acceptSeq("//".chars) ~ rep(elem("comment", c -> c != '\n')) ^^^ ()
 
     // `/*` to the matching `*/`, other block comments nested inside.
-    lazy val blockComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(blockComment | not(acceptSeq("*/".chars)) ~> elem("comment", c -> true) ^^^ ()) ~ acceptSeq("*/".chars) ^^^ ()
+    lazy val blockComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(blockComment | notFollowedBy(acceptSeq("*/".chars)) ~> elem("comment", c -> true) ^^^ ()) ~ acceptSeq("*/".chars) ^^^ ()
 
     // A `/*` that begins no whole comment: an error where it stands.
     lazy val openComment: Parser[unit] = guard(acceptSeq("/*".chars)) ~> err[unit](commentMessage)
@@ -77,9 +77,9 @@ holds an unclosed comment has reported that, and the question fails with it.
     lazy val lineEnd: Parser[unit] = Parser(input ->
         if lineBreakAhead(input) then return Some(())
         val start = input.offset
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val atEnd = input.atEnd()
-        if !atEnd then input.expect("end of line")
+        if not atEnd then input.expect("end of line")
         input.offset = start
         if atEnd then Some(()) else None)
 
@@ -106,7 +106,7 @@ Each is a parser written as a function of the input, as the library's own leaves
 
     // The position of the next token, after white space.
     lazy val here: Parser[Position] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         Some(input.pos()))
 
     // The position of the next character, nothing skipped.
@@ -114,7 +114,7 @@ Each is a parser written as a function of the input, as the library's own leaves
 
     // White space, skipped.
     lazy val skipSpace: Parser[unit] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         Some(()))
 
 ## Brackets, and the error that names the opening one
@@ -162,17 +162,17 @@ text held no keyword there at all.
     val keywords = ["module", "import", "fn", "type", "let", "var", "if", "else", "while", "for", "in", "match", "return", "break", "continue", "true", "false"]
 
     // Whether `c` may continue a name.
-    nameChar(c: char) -> bool = c == '_' || c.isLetterOrDigit
+    nameChar(c: char) -> bool = c == '_' or c.isLetterOrDigit
 
     // The keyword `word`.
-    kw(word: string) -> Parser[string] = literal(word) <~ not(elem("letter", nameChar))
+    kw(word: string) -> Parser[string] = literal(word) <~ notFollowedBy(elem("letter", nameChar))
 
 A name is the library's `ident`, a letter in any script or `_` then letters, digits and `_`, that is
 not a keyword. A keyword where a name belongs is reported where it stands, naming it.
 
     // A name: an identifier that is not a keyword.
     lazy val name: Parser[string] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val start = input.offset
         anyName.run(input) match
             Some(n) if keywords.contains(n) ->
@@ -216,7 +216,7 @@ and no piece is worth reporting on its own.
 
     // An integer or a float literal, failing past a commit point when an integer is too large.
     lazy val numeral: Parser[Expr] = Parser(input ->
-        if !input.handleWhiteSpace() then return None
+        if not input.handleWhiteSpace() then return None
         val text = input.source
         val start = input.offset
         val at = input.pos()
@@ -224,18 +224,18 @@ and no piece is worth reporting on its own.
         if whole == 0 then return input.fail("number")
         input.offset += whole
         var isFloat = false
-        if byteOf(text, input.offset) == int('.') && digitAt(text, input.offset + 1)
+        if byteOf(text, input.offset) == int('.') and digitAt(text, input.offset + 1)
             input.offset += 1
             input.offset += skipDigits(text, input.offset)
             isFloat = true
-        if byteOf(text, input.offset) == int('e') || byteOf(text, input.offset) == int('E')
+        if byteOf(text, input.offset) == int('e') or byteOf(text, input.offset) == int('E')
             var i = input.offset + 1
-            if byteOf(text, i) == int('+') || byteOf(text, i) == int('-') then i += 1
+            if byteOf(text, i) == int('+') or byteOf(text, i) == int('-') then i += 1
             val digits = skipDigits(text, i)
             if digits > 0
                 input.offset = i + digits
                 isFloat = true
-        if !input.atEnd() && nameChar(input.first()) then return input.fail("digit")
+        if not input.atEnd() and nameChar(input.first()) then return input.fail("digit")
         val written = text.slice(start, input.offset)
         if isFloat then return Some(FloatLit(written.toRealOption().getOrElse(0.0), at))
         written.toLongOption() match
@@ -254,7 +254,7 @@ token parsers again: `nested.expr` skips white space before each token as every 
 and may itself hold a string, which holds an interpolation, to any depth.
 
     // Text of a string: any characters but `"`, `\`, `{` and a line end.
-    lazy val textChunk: Parser[StrPart] = rep1(elem("string character", c -> c != '"' && c != '\\' && c != '{' && c != '\n')) ^^ (cs -> Text(cs.mkString("")))
+    lazy val textChunk: Parser[StrPart] = rep1(elem("string character", c -> c != '"' and c != '\\' and c != '{' and c != '\n')) ^^ (cs -> Text(cs.mkString("")))
 
 An escape is `\` and one character, or `\u{…}` with one to six hex digits naming a Unicode scalar
 value. Anything else after a `\` is an error at that character, and final.
@@ -286,7 +286,7 @@ value. Anything else after a `\` is an error at that character, and final.
     scalar(ds: List[int]) -> Parser[string]
         // Once past the largest scalar value the code stops growing, so any number of digits fits in an `int`.
         val code = ds.foldLeft(0, (code, d) -> if code > 0x10ffff then code else code * 16 + d)
-        if ds.length > 6 || code > 0x10ffff || 0xd800 <= code <= 0xdfff then err[string]("Unicode scalar value (at most 10FFFF, and not D800 to DFFF) in `\\u{…}`")
+        if ds.length > 6 or code > 0x10ffff or 0xd800 <= code <= 0xdfff then err[string]("Unicode scalar value (at most 10FFFF, and not D800 to DFFF) in `\\u{…}`")
         else success(s"${char(code)}")
 
     // `\` and an escape.
@@ -351,7 +351,7 @@ An operator that is the beginning of a longer one is not that operator: `+` is n
 and `.` is not the `.` of `..`. `not` says so.
 
     // `text` as an operator, where the character after it is none of `notBefore`.
-    opTok(text: string, notBefore: string) -> Parser[string] = literal(text) <~ not(elem("operator character", c -> notBefore.contains(s"$c")))
+    opTok(text: string, notBefore: string) -> Parser[string] = literal(text) <~ notFollowedBy(elem("operator character", c -> notBefore.contains(s"$c")))
 
     lazy val compareOp: Parser[string] = literal("==") | literal("!=") | literal("<=") | literal(">=") | literal("<") | literal(">")
     lazy val rangeOp: Parser[string] = literal("..=") | literal("..")
@@ -426,15 +426,15 @@ nothing for the line end to have ended.
         binary(op: Parser[string]) -> Parser[(Expr, Expr) -> Expr] = (gap ~> here ~ op ^^ (match (at, o) -> (l: Expr, r: Expr) -> makeBinary(o, l, r, at))).withFailureMessage("operator")
 
         // Nothing, where `op` does not follow; where it does, an error at it expecting `what`.
-        unchained(op: Parser[string], what: string) -> Parser[unit] = not(gap ~> op) | (skipSpace ~> err[unit](what)).withErrorMessage(what)
+        unchained(op: Parser[string], what: string) -> Parser[unit] = notFollowedBy(gap ~> op) | (skipSpace ~> err[unit](what)).withErrorMessage(what)
 
 A call's argument may be named, `P(x: 1.0, y: 2.0)`, which is how a record or a variant is built.
-The name is read only where a name and `:` are both there, which `not(not(…))` sees without
+The name is read only where a name and `:` are both there, which `not(notFollowedBy(…))` sees without
 recording anything, so a message about an argument never offers a `:` after an expression that
 happens to be a name.
 
     // An argument: an expression, perhaps after a name and `:`.
-    lazy val argument: Parser[Arg] = opt(not(not(name ~ literal(":"))) ~> name <~ literal(":")) ~ nested.expr ^^ (match (n, v) -> Arg(n, v))
+    lazy val argument: Parser[Arg] = opt(notFollowedBy(notFollowedBy(name ~ literal(":"))) ~> name <~ literal(":")) ~ nested.expr ^^ (match (n, v) -> Arg(n, v))
 
 An array is its items in brackets, or one item, `;` and a count: `[0.0; 8]`.
 
@@ -455,7 +455,7 @@ statements in order. A statement that cannot be read is an error the parse goes 
 mistake.
 
     // `{`, statements, `}`.
-    lazy val block: Parser[Expr] = enclosed("{", rep(not(literal("}")) ~> statementLine), "}") ^^ (match (at, stmts) -> BlockExpr(stmts, at))
+    lazy val block: Parser[Expr] = enclosed("{", rep(notFollowedBy(literal("}")) ~> statementLine), "}") ^^ (match (at, stmts) -> BlockExpr(stmts, at))
 
     // A statement and its end, or an error standing for it, resuming at the end of its line or at the
     // block's `}`.
@@ -506,7 +506,7 @@ A pattern is `_`, a literal, a name, or a variant's name with patterns for its f
 is a binding or a variant without fields; the checker tells which.
 
     // A pattern.
-    lazy val pattern: Parser[Pattern] = (here <~ (literal("_") <~ not(elem("letter", nameChar))) ^^ (at -> WildPat(at))
+    lazy val pattern: Parser[Pattern] = (here <~ (literal("_") <~ notFollowedBy(elem("letter", nameChar))) ^^ (at -> WildPat(at))
         | here ~ opt(literal("-")) ~ number ^^ (match ((at, minus), n) -> numberPattern(minus is Some(_), n, at))
         | plainString ^^ (match (at, t) -> StrPat(t, at))
         | here ~ (kw("true") ^^^ true | kw("false") ^^^ false) ^^ (match (at, b) -> BoolPat(b, at))
@@ -530,7 +530,7 @@ An arm is a pattern, `=>` and an expression, ended by its line, a `,`, or the `}
     lazy val arm: Parser[Arm] = pattern ~! (literal("=>") ~> lined.expr) ^^ (match (p, body) -> Arm(p, body))
 
     // A `match`'s arms, each an error that resumes at its line's end where it cannot be read.
-    lazy val arms: Parser[List[Arm]] = rep(not(literal("}")) ~> statementLike(arm <~ (literal(",") ^^^ () | stmtEnd), at -> Arm(ErrorPat(at), ErrorExpr(at))))
+    lazy val arms: Parser[List[Arm]] = rep(notFollowedBy(literal("}")) ~> statementLike(arm <~ (literal(",") ^^^ () | stmtEnd), at -> Arm(ErrorPat(at), ErrorExpr(at))))
 
 ## Declarations
 
@@ -582,28 +582,28 @@ as statements of their own. And a comment or a string never closed runs to the e
 it does in the grammar.
 
     // Characters of no interest to a skip: anything but what `stop` refuses.
-    skipped(@sendable stop: char -> bool) -> Parser[unit] = elem("text", c -> !stop(c)) ^^^ ()
+    skipped(@sendable stop: char -> bool) -> Parser[unit] = elem("text", c -> not stop(c)) ^^^ ()
 
     // A comment, a string or a braced group, skipped whole.
     lazy val skippedPiece: Parser[unit] = skippedComment | lineComment | skippedString | skippedGroup
 
     // `/*` to its `*/`, comments nested inside, or to the end of the text.
-    lazy val skippedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(skippedComment | not(acceptSeq("*/".chars)) ~> skipped(c -> false)) ~ opt(acceptSeq("*/".chars)) ^^^ ()
+    lazy val skippedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(skippedComment | notFollowedBy(acceptSeq("*/".chars)) ~> skipped(c -> false)) ~ opt(acceptSeq("*/".chars)) ^^^ ()
 
     // `"` to its `"`, escapes and all, or to the end of its line.
-    lazy val skippedString: Parser[unit] = elem('"') ~ rep(elem('\\') ~> skipped(c -> false) | skipped(c -> c == '"' || c == '\n')) ~ opt(elem('"')) ^^^ ()
+    lazy val skippedString: Parser[unit] = elem('"') ~ rep(elem('\\') ~> skipped(c -> false) | skipped(c -> c == '"' or c == '\n')) ~ opt(elem('"')) ^^^ ()
 
     // `{` to its `}`, or to the end of the text.
     lazy val skippedGroup: Parser[unit] = elem('{') ~ rep(skippedPiece | skipped(c -> c == '}')) ~ opt(elem('}')) ^^^ ()
 
     // The rest of the line, stopping before its line end or before a `}` this skip did not open.
-    lazy val restOfLine: Parser[unit] = rep(skippedPiece | skipped(c -> c == '\n' || c == '}')) ^^^ ()
+    lazy val restOfLine: Parser[unit] = rep(skippedPiece | skipped(c -> c == '\n' or c == '}')) ^^^ ()
 
     // The rest of the line, a `}` included.
     lazy val restOfTopLine: Parser[unit] = rep(skippedPiece | skipped(c -> c == '\n')) ^^^ ()
 
     // Whether the line starting here begins with `fn` or `type`. Reads nothing.
-    lazy val declarationLine: Parser[unit] = guard(rep(elem(' ') | elem('\t')) ~ (acceptSeq("fn".chars) | acceptSeq("type".chars)) ~ not(elem("letter", nameChar))) ^^^ ()
+    lazy val declarationLine: Parser[unit] = guard(rep(elem(' ') | elem('\t')) ~ (acceptSeq("fn".chars) | acceptSeq("type".chars)) ~ notFollowedBy(elem("letter", nameChar))) ^^^ ()
 
 An error found at the first token of a line, in a statement that began on a line before, was made
 on the line before: `let x =` with its value forgotten is reported at the next line's first token,
@@ -619,9 +619,9 @@ nothing when the line of its error begins one.
     // here.
     lazy val lineStart: Parser[unit] = Parser(input ->
         var i = input.offset - 1
-        while i >= 0 && (int(input.source.byteAt(i)) == int(' ') || int(input.source.byteAt(i)) == int('\t'))
+        while i >= 0 and (int(input.source.byteAt(i)) == int(' ') or int(input.source.byteAt(i)) == int('\t'))
             i -= 1
-        if i < 0 || int(input.source.byteAt(i)) == int('\n') then Some(()) else None)
+        if i < 0 or int(input.source.byteAt(i)) == int('\n') then Some(()) else None)
 
     // Succeeds, reading nothing, at the start of a line after the one holding `at`.
     laterLine(at: Position) -> Parser[unit] = lineStart ~> Parser(input -> if at.offset < input.offset then Some(()) else None)
@@ -629,7 +629,7 @@ nothing when the line of its error begins one.
     // What a statement, an arm or an import that began at `at` skips after an error: nothing at the
     // start of a later line, otherwise the rest of the line. It refuses at a line that begins a
     // declaration.
-    toStatement(at: Position) -> Parser[unit] = not(lineStart ~ declarationLine) ~> (laterLine(at) | restOfLine)
+    toStatement(at: Position) -> Parser[unit] = notFollowedBy(lineStart ~ declarationLine) ~> (laterLine(at) | restOfLine)
 
     // `p`, or where it fails an error standing for it, made by `onError` from the error's position;
     // a statement's skip follows.
@@ -637,7 +637,7 @@ nothing when the line of its error begins one.
 
     // What a declaration skips after an error: the rest of the line, unless it begins a declaration,
     // then every line up to the next that does.
-    lazy val toDeclaration: Parser[unit] = opt(not(lineStart ~ declarationLine) ~> restOfTopLine) ~ rep(elem('\n') ~ not(declarationLine) ~ restOfTopLine) ^^^ ()
+    lazy val toDeclaration: Parser[unit] = opt(notFollowedBy(lineStart ~ declarationLine) ~> restOfTopLine) ~ rep(elem('\n') ~ notFollowedBy(declarationLine) ~ restOfTopLine) ^^^ ()
 
 ## A file
 

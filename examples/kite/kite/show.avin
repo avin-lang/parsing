@@ -25,7 +25,7 @@ escaped(c) = s"$c"
 // the infinities and NaN as `inf`, `-inf` and `NaN`.
 floatText(x: real) -> string
     val t = s"$x"
-    if t.contains(".") || t.contains("e") || t.contains("E") || t.contains("n") || t.contains("N") then t else s"${t}.0"
+    if t.contains(".") or t.contains("e") or t.contains("E") or t.contains("n") or t.contains("N") then t else s"${t}.0"
 
 showType(t: TypeRef) -> string = t match
     NamedType(n, _) -> n

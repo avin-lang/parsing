@@ -103,12 +103,12 @@ class Interpreter(p: Program, out: Output, limit: long)
             val n = integer(eval(count, env)?)
             Ok(ArrayV(Vector.fill(int(n), v)))
         Unary(op, x, at) -> eval(x, env)? match
-            BoolV(b) -> Ok(BoolV(!b))
+            BoolV(b) -> Ok(BoolV(not b))
             IntV(k) -> if k == long.MinValue then fail("integer overflow in `-`", at) else Ok(IntV(-k))
             FloatV(r) -> Ok(FloatV(-r))
             v -> Ok(v)
         Binary(op, l, r, at) ->
-            if op == "&&" || op == "||"
+            if op == "&&" or op == "||"
                 val a = eval(l, env)? match
                     BoolV(b) -> b
                     _ -> false
@@ -187,7 +187,7 @@ class Interpreter(p: Program, out: Output, limit: long)
                 val go = eval(c, env)? match
                     BoolV(b) -> b
                     _ -> false
-                if !go then return Ok(UnitV)
+                if not go then return Ok(UnitV)
                 eval(body, env) match
                     Err(Broke) -> return Ok(UnitV)
                     Err(Continued) -> ()
@@ -268,7 +268,7 @@ class Interpreter(p: Program, out: Output, limit: long)
     // An operator applied to two values of one type.
     private arith(op: string, a: Value, b: Value, at: Position) -> Result[Value, Halt]
         if op == "==" then return Ok(BoolV(valueEq(a, b)))
-        if op == "!=" then return Ok(BoolV(!valueEq(a, b)))
+        if op == "!=" then return Ok(BoolV(not valueEq(a, b)))
         (a, b) match
             (IntV(x), IntV(y)) -> intOp(op, x, y, at)
             (FloatV(x), FloatV(y)) -> Ok(op match
@@ -276,7 +276,7 @@ class Interpreter(p: Program, out: Output, limit: long)
                 "-" -> FloatV(x - y)
                 "*" -> FloatV(x * y)
                 "/" -> FloatV(x / y)
-                "%" -> FloatV(x % y)
+                "%" -> FloatV(x rem y)
                 "<" -> BoolV(x < y)
                 "<=" -> BoolV(x <= y)
                 ">" -> BoolV(x > y)
@@ -295,16 +295,16 @@ class Interpreter(p: Program, out: Output, limit: long)
         val overflow = s"integer overflow in `$op`"
         op match
             "+" ->
-                if (y > 0 && x > long.MaxValue - y) || (y < 0 && x < long.MinValue - y) then fail(overflow, at)
+                if (y > 0 and x > long.MaxValue - y) or (y < 0 and x < long.MinValue - y) then fail(overflow, at)
                 else Ok(IntV(x + y))
             "-" ->
-                if (y < 0 && x > long.MaxValue + y) || (y > 0 && x < long.MinValue + y) then fail(overflow, at)
+                if (y < 0 and x > long.MaxValue + y) or (y > 0 and x < long.MinValue + y) then fail(overflow, at)
                 else Ok(IntV(x - y))
             "*" ->
-                if x == 0 || y == 0 then return Ok(IntV(0))
-                if (x == -1 && y == long.MinValue) || (y == -1 && x == long.MinValue) then return fail(overflow, at)
+                if x == 0 or y == 0 then return Ok(IntV(0))
+                if (x == -1 and y == long.MinValue) or (y == -1 and x == long.MinValue) then return fail(overflow, at)
                 val r = x *% y
-                if x == -1 || y == -1 || r / y == x then Ok(IntV(r)) else fail(overflow, at)
+                if x == -1 or y == -1 or r / y == x then Ok(IntV(r)) else fail(overflow, at)
             "/" -> y match
                 0 -> fail("division by zero", at)
                 -1 if x == long.MinValue -> fail(overflow, at)
@@ -312,7 +312,7 @@ class Interpreter(p: Program, out: Output, limit: long)
             "%" -> y match
                 0 -> fail("division by zero", at)
                 -1 -> Ok(IntV(0))
-                _ -> Ok(IntV(x % y))
+                _ -> Ok(IntV(x rem y))
             "<" -> Ok(BoolV(x < y))
             "<=" -> Ok(BoolV(x <= y))
             ">" -> Ok(BoolV(x > y))
@@ -330,8 +330,8 @@ class Interpreter(p: Program, out: Output, limit: long)
             binds.append(Cell(n, v))
             true
         VariantPat(n, subs, _) -> v match
-            VariantV(m, fields) -> m == n && all(subs, fields, binds)
-            RecordV(m, fields) -> m == n && all(subs, fields, binds)
+            VariantV(m, fields) -> m == n and all(subs, fields, binds)
+            RecordV(m, fields) -> m == n and all(subs, fields, binds)
             _ -> false
 
     private all(subs: List[Pattern], fields: Vector[Value], binds: Buffer[Cell]) -> bool

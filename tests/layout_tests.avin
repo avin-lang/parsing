@@ -54,17 +54,17 @@ impl Lx
 // The lexer of the test language: names, punctuation (`..` as one token) and comments, each line a
 // mark and the tokens after it. Only spaces and tabs are white space.
 object LxText: RegexParsers
-  override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' || c == '\t')) ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' or c == '\t')) ^^^ ()
 
   lazy val word: Parser[Lx] = spanned(
-    elem("letter", c -> c.isLetterOrDigit || c == '_') ~ rep(elem("letter", c -> c.isLetterOrDigit || c == '_'))
+    elem("letter", c -> c.isLetterOrDigit or c == '_') ~ rep(elem("letter", c -> c.isLetterOrDigit or c == '_'))
   ) ^^ (s -> Term((s.value.0 :: s.value.1).mkString(""), s.start, s.end))
   lazy val note: Parser[Lx] = spanned(
-    elem('#') ~> rep(elem("comment", c -> c != '\n' && c != '\r'))
+    elem('#') ~> rep(elem("comment", c -> c != '\n' and c != '\r'))
   ) ^^ (s -> Note(s"#${s.value.mkString("")}", s.start, s.end))
   lazy val dots: Parser[Lx] = spanned(literal("..")) ^^ (s -> Punct(s.value, s.start, s.end))
   lazy val punct: Parser[Lx] = spanned(
-    elem("punctuation", c -> !(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c.isLetterOrDigit))
+    elem("punctuation", c -> not (c == ' ' or c == '\t' or c == '\n' or c == '\r' or c.isLetterOrDigit))
   ) ^^ (s -> Punct(s"${s.value}", s.start, s.end))
   lazy val item: Parser[Lx] = note | word | dots | punct
   lazy val line: Parser[List[Lx]] = (margin ^^ (m -> Mark(m))) ~ rep(item) ^^ (match (m, ts) -> m :: ts)
@@ -83,8 +83,8 @@ object LxLayout: Layout[Lx]
   override tokenEnd(t: Lx) -> Position = t.ends
   override step() -> int = 2
   override continues(t: Lx) -> bool = t is Punct(".", _, _)
-  override opens(t: Lx) -> bool = t is Punct("(", _, _) || t is Punct("[", _, _) || t is Punct("{", _, _)
-  override closes(t: Lx) -> bool = t is Punct(")", _, _) || t is Punct("]", _, _) || t is Punct("}", _, _)
+  override opens(t: Lx) -> bool = t is Punct("(", _, _) or t is Punct("[", _, _) or t is Punct("{", _, _)
+  override closes(t: Lx) -> bool = t is Punct(")", _, _) or t is Punct("]", _, _) or t is Punct("}", _, _)
   override trivia(t: Lx) -> bool = t is Note(_, _, _)
 
 // The same tokens with every default: any deeper indentation opens a block, no line continues

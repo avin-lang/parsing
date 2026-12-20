@@ -34,7 +34,7 @@ itself, and it reads nothing at all where the line is not indented, so it always
     lazy val margin: Parser[Margin] = Parser(input ->
       val start = input.offset
       var tabbed = false
-      while !input.atEnd() && isMarginByte(input, input.offset)
+      while not input.atEnd() and isMarginByte(input, input.offset)
         if char(int(input.source.byteAt(input.offset))) == '\t' then tabbed = true
         input.offset += 1
       Some(Margin(input.offset - start, tabbed, input.position(start), input.pos())))
@@ -49,7 +49,7 @@ token go with it. A lexer of lines is then lines separated by line breaks, each 
 tokens after it:
 
 ```avin
-lazy val line: Parser[List[Tok]] = (margin ^^ (m -> Mark(m))) ~ rep(not(lineBreak) ~> item) ^^ (match (m, ts) -> m :: ts)
+lazy val line: Parser[List[Tok]] = (margin ^^ (m -> Mark(m))) ~ rep(notFollowedBy(lineBreak) ~> item) ^^ (match (m, ts) -> m :: ts)
 lazy val lines: Parser[List[List[Tok]]] = repsep(line, lineBreak)
 ```
 
@@ -254,7 +254,7 @@ the line above and before the line's indents or dedents.
             lastEnd = rules.tokenEnd(t)
             if rules.opens(t)
               depth += 1
-            else if rules.closes(t) && depth > 0
+            else if rules.closes(t) and depth > 0
               depth -= 1
 
       // Decides what the line with margin `m` and first token `t` means, and lays it out.
@@ -264,7 +264,7 @@ the line above and before the line's indents or dedents.
         if m.tabbed
           errors += TabIndent(m)
           width = if width <= top then top else if rules.step() > 0 then top + rules.step() else width
-        if started && width > top && rules.continues(t)
+        if started and width > top and rules.continues(t)
           flushHeld()
           return
         if started then out += rules.newlineToken(lastEnd)
@@ -275,7 +275,7 @@ the line above and before the line's indents or dedents.
       private indentTo(width: int, m: Margin)
         val top = levels.head
         if width > top
-          if rules.step() > 0 && width != top + rules.step() then errors += UnevenIndent(m, top, rules.step())
+          if rules.step() > 0 and width != top + rules.step() then errors += UnevenIndent(m, top, rules.step())
           levels = width :: levels
           out += rules.indentToken(m)
         else
@@ -299,7 +299,7 @@ the line above and before the line's indents or dedents.
         if started then out += rules.newlineToken(lastEnd)
         flushHeld()
         val at = Margin(0, false, end, end)
-        while !levels.tail.isEmpty
+        while not levels.tail.isEmpty
           levels = levels.tail
           out += rules.dedentToken(at)
         LaidOut(out.toVector, errors.toList)

@@ -71,7 +71,7 @@ succeeded, its value with a default, and its value changed by a function.
         successful() -> bool = self is Success(_, _)
 
         // Whether the parse failed: the opposite of `successful`.
-        isEmpty() -> bool = !successful()
+        isEmpty() -> bool = not successful()
 
         // The value, which traps when the parse failed.
         get() -> T = self match
@@ -240,7 +240,7 @@ None`.
         // Moves past the grammar's white space, if it skips any. Answers `false`, having recorded the
         // error and committed, where the white space parser fails past a commit point.
         handleWhiteSpace() -> bool
-            if skipping || !hasWhiteSpace() then return true
+            if skipping or not hasWhiteSpace() then return true
             val start = offset
             val wasCommitted = committed
             committed = false
@@ -248,7 +248,7 @@ None`.
             skipping = true
             val read = runWhiteSpace()
             skipping = false
-            if !read
+            if not read
                 if committed
                     if spaceAt >= 0 then recordAt(spaceAt, spaceWanted)
                     offset = start
@@ -299,7 +299,7 @@ does both and reads as the last line of a parser that gives up: `else input.fail
             expect(what)
             offset = here
 
-A look ahead that refuses what follows a literal, `literal("if") <~ not(elem("letter", c ->
+A look ahead that refuses what follows a literal, `literal("if") <~ notFollowedBy(elem("letter", c ->
 c.isLetter))` at `iffy`, has found that the literal was not there after all: the `if` of `iffy`
 is not the keyword. What `not` looked for is no part of the message, so the literal is: `literal`
 notes each token it reads with `readToken`, and `not`, failing right where that token ended, calls
@@ -317,7 +317,7 @@ look ahead is not noted, since the look ahead reads nothing.
         // Records the literal that ended at `at`, if one did, as expected where it began: a look ahead
         // at `at` has refused what follows it.
         refuseToken(at: int)
-            if tokenEnd == at && tokenStart >= 0 then recordAt(tokenStart, tokenWanted)
+            if tokenEnd == at and tokenStart >= 0 then recordAt(tokenStart, tokenWanted)
 
 ### Failure messages
 
@@ -337,7 +337,7 @@ are dropped and the message takes their place.
         // Replaces what was recorded at offset `at` since `mark` (an `expectationsAt(at)` taken before)
         // by `what`: a failure that got no further than `at` is reported under one name.
         relabel(at: int, mark: int, what: string)
-            if furthest != at || lookingAhead > 0 then return
+            if furthest != at or lookingAhead > 0 then return
             val keep = if mark < 0 then 0 else mark
             while expectations.length > keep
                 expectations.remove(expectations.length - 1)
@@ -430,7 +430,7 @@ the declaration's rule.
             if found.lastOption.forall(prev -> prev.pos.offset != e.pos.offset) then found.addOne(e)
             forget()
             offset = at
-            if !sync()
+            if not sync()
                 dropErrors(mark)
                 furthest = keptFurthest
                 expectations.clear()

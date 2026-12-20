@@ -4,13 +4,13 @@ module tests
 // and its `parse` and `parseAll` skip it before every token, at the end, and before a positioned
 // value. Nothing the white space parser expects is reported, but a commit inside it is an error of
 // the text: an unclosed comment is reported where it begins.
-import dev.avinlang.parsing.{Parser, RegexParsers, acceptSeq, elem, err, guard, ident, literal, log, not, opt, positioned, rep, wholeNumber}
+import dev.avinlang.parsing.{Parser, RegexParsers, acceptSeq, elem, err, guard, ident, literal, log, notFollowedBy, opt, positioned, rep, wholeNumber}
 
 // Block comments as white space, a `/*` never closed an error where it begins.
 object Blocky: RegexParsers
     override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c.isWhitespace) ^^^ () | closedComment | unclosedComment) ^^^ ()
 
-lazy val closedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(not(acceptSeq("*/".chars)) ~> elem("comment", c -> true)) ~ acceptSeq("*/".chars) ^^^ ()
+lazy val closedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(notFollowedBy(acceptSeq("*/".chars)) ~> elem("comment", c -> true)) ~ acceptSeq("*/".chars) ^^^ ()
 
 lazy val unclosedComment: Parser[unit] = guard(acceptSeq("/*".chars)) ~> err[unit](commentOpen)
 
@@ -87,8 +87,8 @@ whiteSpaceErrors()
     // withErrorMessage rewords it.
     assertEq(shown(Worded.parseAll(literal("a") ~ literal("b"), "a~~c")), "error 1:4: expected `!` after `~~`, found 'c'")
     // A look ahead commits nothing and records nothing, white space included.
-    assertEq(shown(Blocky.parseAll(literal("a") <~ not(literal("b")) ~ literal("c"), "a c")), "(a, c)")
-    assertEq(shown(Blocky.parseAll(not(literal("b")) ~> literal("a"), "/* x")), s"error 1:1: expected $commentOpen, found '/'")
+    assertEq(shown(Blocky.parseAll(literal("a") <~ notFollowedBy(literal("b")) ~ literal("c"), "a c")), "(a, c)")
+    assertEq(shown(Blocky.parseAll(notFollowedBy(literal("b")) ~> literal("a"), "/* x")), s"error 1:1: expected $commentOpen, found '/'")
 
 @test("log passes the value through")
 logged()
