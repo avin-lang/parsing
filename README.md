@@ -25,7 +25,7 @@ Name it in your package's `avin.hocon`:
 
 ```hocon
 dependencies {
-  parsing { git = "github.com/avin-lang/parsing", version = "0.6.1" }
+  parsing { git = "github.com/avin-lang/parsing", version = "0.7.0" }
 }
 ```
 
@@ -116,7 +116,7 @@ The functions that make a parser of others:
 | `recover(p, sync, onError)` | `p`; where it fails, the error is kept and `sync` skips from it | `p`'s, or `onError(msg, pos)` |
 | `positioned(p)` | `p`, after white space, its value (a `Positional`) positioned where `p` began unless it already has a position | `p`'s |
 | `guard(p)` | `p`, reading nothing | `p`'s |
-| `not(p)` | nothing, where `p` fails; what `p` expected is no part of a failure's message, and where `p` succeeds just after a `literal`, the failure expects that literal | `()` |
+| `notFollowedBy(p)` | nothing, where `p` fails; what `p` expected is no part of a failure's message, and where `p` succeeds just after a `literal`, the failure expects that literal | `()` |
 | `phrase(p)` | `p`, then white space, then the end of the text | `p`'s |
 | `log(p, name)` | `p`, printing where it was tried and what it answered | `p`'s |
 | `success(v)` | nothing | `v` |
@@ -154,7 +154,7 @@ The numbers and strings answer their text, for the grammar to convert to the typ
 The character tests for `elem` and `acceptIf` are the core `char` methods: `c.isDigit`, `c.isLetter`, `c.isLetterOrDigit`, `c.isWhitespace`. A parser the library
 does not offer is made by giving the function: `Parser(input -> …)`, using `input.atEnd()`,
 `input.first()`, `input.offset`, `input.handleWhiteSpace()` and `input.fail(what)`. White space
-can hold an error, so a parser that skips it checks: `if !input.handleWhiteSpace() then return
+can hold an error, so a parser that skips it checks: `if not input.handleWhiteSpace() then return
 None`.
 
 ## Running a grammar, and white space
@@ -439,6 +439,14 @@ avin run . -- parse samples/geometry.kite
 - `spanned(p)` answers a `Spanned(value, start, end)` rather than a tuple, so a lexer reads
   `s.start` and `s.end` by name; it is how a token of a `data` type, which cannot be `Positional`,
   is placed. **Review with the user.**
+
+## Changes in 0.7.0
+
+Needs avin 0.0.81, where `not` is an operator and so names no function.
+
+| 0.6.1 | 0.7.0 |
+| --- | --- |
+| `not(p)` | `notFollowedBy(p)` |
 
 ## Changes in 0.6.1
 
