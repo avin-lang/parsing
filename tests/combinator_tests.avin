@@ -246,7 +246,7 @@ refusedAfterWhiteSpace()
     val even = number.filter(n -> n rem 2 == 0)
     assertEq(all(even, "  7"), "failure 1:3: expected value the filter accepts, found '7'")
     // The alternative still starts where the refused parser did, white space included.
-    assertEq(all(even | literal("7") ^^ (s -> s.toLongOption().getOrElse(0) + 1), " 7"), "8")
+    assertEq(all(even | literal("7") ^^ (s -> s.toLongOption.getOrElse(0) + 1), " 7"), "8")
     assertEq(all(even ||| number, "  7"), "7")
     // A grammar that skips nothing reports at the value itself, which is where it started.
     assertEq(shown(Exact.parseAll(even, "7")), "failure 1:1: expected value the filter accepts, found '7'")

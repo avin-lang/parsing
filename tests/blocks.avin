@@ -89,7 +89,7 @@ object BlocksText: RegexParsers
     elem("letter", c -> c.isLetter) ~ rep(elem("letter or digit", c -> c.isLetterOrDigit))
   ) ^^ (s -> Name((s.value.0 :: s.value.1).mkString(""), At(s.start, s.end)))
   lazy val number: Parser[Tok] = spanned(rep1(elem("digit", c -> c.isDigit))) ^^ (
-    s -> Num(s.value.mkString("").toLongOption().getOrElse(0), At(s.start, s.end))
+    s -> Num(s.value.mkString("").toLongOption.getOrElse(0), At(s.start, s.end))
   )
   lazy val symbol: Parser[Tok] = spanned(
     elem("symbol", c -> not (c == ' ' or c == '\t' or c == '\n' or c.isLetterOrDigit))
