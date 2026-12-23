@@ -4,7 +4,7 @@ A grammar written with this library is a set of Avin values joined by operators 
 grammar itself:
 
 ```avin
-val sum = chainl1(wholeNumber ^^ (s -> s.toLongOption().getOrElse(0)), literal("+") ^^^ ((a: long, b: long) -> a + b))
+val sum = chainl1(wholeNumber ^^ (s -> s.toLongOption.getOrElse(0)), literal("+") ^^^ ((a: long, b: long) -> a + b))
 parseAll(sum, "1 + 2 + 3")          // [1:10] parsed: 6
 ```
 
@@ -204,7 +204,7 @@ is made where the parser runs rather than kept and shared by every thread that r
 `p ^? f` filters and maps in one step: `f` is a `PartialFunction`, and where it is not defined at
 the value the parser fails, back where it started so that an alternative can try the same text. A
 `match` with nothing before it, written where a partial function is expected, is one:
-`wholeNumber ^? (match s if s.byteLength <= 3 -> s.toIntOption().getOrElse(0))`. The second form says what
+`wholeNumber ^? (match s if s.byteLength <= 3 -> s.toIntOption.getOrElse(0))`. The second form says what
 was wanted, given the value that was refused; the first says `value the function is defined at`.
 With two arguments it is called with a dot: `p.^?(f, n -> s"$n is out of range")`.
 

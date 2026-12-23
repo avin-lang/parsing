@@ -229,7 +229,8 @@ evaluator. The checker reports every mistake it finds, in the order of the text,
 - **Where a value is discarded**, as a statement, as the body of a function without `-> T` or of a
   loop, an `if`'s or a `match`'s branches may have any types.
 - **An interpolation** takes any value but `()`, and writes an `i64` in decimal; an `f64` in the
-  fewest digits that read back as it, with `.0` where they would read as an integer, and as `inf`,
+  fewest digits that read back as it, with `.0` where they would read as an integer (with an
+  exponent below 10^-4 and from 10^16, as in `1e20` and `1.5e-7`), and as `inf`,
   `-inf` or `NaN`; a `bool` as `true` or `false`; a string as its text, and inside an array, a
   record or a variant as a literal, quoted; an array as `[1, 2]`; a record or a variant as
   `Point(x: 1.0, y: 2.0)`, a variant without fields as its name; a range as `0..3` or `0..=3`.

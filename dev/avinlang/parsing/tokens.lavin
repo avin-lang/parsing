@@ -75,7 +75,7 @@ impl Eq for At
     equals(other: At) -> bool = true
 
 impl Hash for At
-    hash() -> long = 0
+    hash -> long = 0
 
 data Tok
     Indent(at: At = At(Position(0, 1, 1)))

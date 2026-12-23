@@ -5,7 +5,7 @@ module tests
 @test("values print as interpolation writes them")
 printing()
     assertEq(values(["42", "-7", "9223372036854775807", "-9223372036854775807 - 1"]), "42\n-7\n9223372036854775807\n-9223372036854775808\n")
-    assertEq(values(["3.0", "2.5", "0.1 + 0.2", "1e20", "1.5e-7", "-0.0", "1.0 / 0.0", "-1.0 / 0.0", "0.0 / 0.0"]), "3.0\n2.5\n0.30000000000000004\n100000000000000000000.0\n0.00000015\n-0.0\ninf\n-inf\nNaN\n")
+    assertEq(values(["3.0", "2.5", "0.1 + 0.2", "1e20", "1.5e-7", "-0.0", "1.0 / 0.0", "-1.0 / 0.0", "0.0 / 0.0"]), "3.0\n2.5\n0.30000000000000004\n1e20\n1.5e-7\n-0.0\ninf\n-inf\nNaN\n")
     assertEq(values(["true", "false", "\"text\"", "\"\""]), "true\nfalse\ntext\n\n")
     assertEq(values(["[1, 2, 3]", "[[1.0], [2.5]]", "[\"a\", \"b\\n{1}\"]", "[true; 2]", "[0; 0]"]), "[1, 2, 3]\n[[1.0], [2.5]]\n[\"a\", \"b\\n1\"]\n[true, true]\n[]\n")
     assertEq(values(["0..3", "1..=5", "5..1"]), "0..3\n1..=5\n5..1\n")
@@ -120,7 +120,7 @@ evalStrings()
 
 @test("i64 and f64 convert, and math computes")
 evalConversions()
-    assertEq(values(["f64(3)", "f64(-2)", "i64(2.9)", "i64(-2.9)", "i64(0.0 - 0.0)", "i64(5)", "f64(1.5)", "i64(-9223372036854775808.0)", "f64(9223372036854775807)"]), "3.0\n-2.0\n2\n-2\n0\n5\n1.5\n-9223372036854775808\n9223372036854776000.0\n")
+    assertEq(values(["f64(3)", "f64(-2)", "i64(2.9)", "i64(-2.9)", "i64(0.0 - 0.0)", "i64(5)", "f64(1.5)", "i64(-9223372036854775808.0)", "f64(9223372036854775807)"]), "3.0\n-2.0\n2\n-2\n0\n5\n1.5\n-9223372036854775808\n9.223372036854776e18\n")
     assertEq(errs("module t\nimport io\nimport math\nfn main() { io.println(\"{math.abs(-2.5)} {math.abs(-0.0)} {math.sqrt(2.0)} {math.sqrt(-1.0)}\") }"), "ok")
     assertEq(out("module t\nimport io\nimport math\nfn main() { io.println(\"{math.abs(-2.5)} {math.abs(-0.0)} {math.sqrt(16.0)} {math.sqrt(-1.0)}\") }"), "2.5 0.0 4.0 NaN\n")
 

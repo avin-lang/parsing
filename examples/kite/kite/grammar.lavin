@@ -237,8 +237,8 @@ and no piece is worth reporting on its own.
                 isFloat = true
         if not input.atEnd() and nameChar(input.first()) then return input.fail("digit")
         val written = text.slice(start, input.offset)
-        if isFloat then return Some(FloatLit(written.toRealOption().getOrElse(0.0), at))
-        written.toLongOption() match
+        if isFloat then return Some(FloatLit(written.toRealOption.getOrElse(0.0), at))
+        written.toLongOption match
             Some(v) -> Some(IntLit(v, at))
             None ->
                 input.offset = start

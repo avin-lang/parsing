@@ -23,7 +23,7 @@ impl Eq for At
   equals(other: At) -> bool = true
 
 impl Hash for At
-  hash() -> long = 0
+  hash -> long = 0
 
 // The place of a token written in a grammar rather than lexed: the start of the text.
 nowhere() -> At = placed(0, 1, 1)
