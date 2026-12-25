@@ -11,30 +11,30 @@ import kite.{Output, checkSource, parseSource, runSource}
 
 // Standard output, as the `Output` the evaluator writes a program's output to.
 class Stdout(): Output
-    override write(text: string) = print(text)
+  override write(text: string) = print(text)
 
 failed(lines: Vector[string])
-    for line in lines
-        eprintln(line)
-    exit(1)
+  for line in lines
+    eprintln(line)
+  exit(1)
 
 main()
-    val given = args()
-    if given.length != 2 or not ["run", "check", "parse"].contains(given(0))
-        eprintln("usage: kite run|check|parse <file.kite>")
-        exit(2)
-    val file = given(1)
-    fs.readText(file) match
-        Err(e) ->
-            eprintln(s"$file: $e")
-            exit(1)
-        Ok(text) -> given(0) match
-            "parse" -> parseSource(file, text) match
-                Ok(tree) -> println(tree)
-                Err(lines) -> failed(lines)
-            "check" -> checkSource(file, text) match
-                Ok(_) -> ()
-                Err(lines) -> failed(lines)
-            _ ->
-                val lines = runSource(file, text, Stdout())
-                if not lines.isEmpty then failed(lines)
+  val given = args()
+  if given.length != 2 or not ["run", "check", "parse"].contains(given(0))
+    eprintln("usage: kite run|check|parse <file.kite>")
+    exit(2)
+  val file = given(1)
+  fs.readText(file) match
+    Err(e) ->
+      eprintln(s"$file: $e")
+      exit(1)
+    Ok(text) -> given(0) match
+      "parse" -> parseSource(file, text) match
+        Ok(tree) -> println(tree)
+        Err(lines) -> failed(lines)
+      "check" -> checkSource(file, text) match
+        Ok(_) -> ()
+        Err(lines) -> failed(lines)
+      _ ->
+        val lines = runSource(file, text, Stdout())
+        if not lines.isEmpty then failed(lines)

@@ -3,15 +3,20 @@ module tests
 // Each entry point's result: the tree printed as S-expressions, or each syntax error, `failure` or
 // `error` (past a commit point) with the line and column and the message, one to a line.
 import dev.avinlang.parsing.{ParseError, ParseResult}
-import kite.{parseExpr, parseModule, parsePattern, parseStmt, parseType, show, showModule, showPattern, showStmt, showType}
+
+import kite.{
+  parseExpr, parseModule, parsePattern, parseStmt, parseType, show, showModule, showPattern,
+  showStmt, showType
+}
 
 shown[T](r: ParseResult[T], f: T -> string) -> string
-    val es = r.errors()
-    if es.isEmpty then return f(r.get())
-    es.map(described).mkString("\n")
+  val es = r.errors()
+  if es.isEmpty then return f(r.get())
+  es.map(described).mkString("\n")
 
 // An error as `failure` or `error`, its line and column, and its message.
-described(e: ParseError) -> string = s"${if e.committed then "error" else "failure"} ${e.pos}: ${e.msg}"
+described(e: ParseError) -> string =
+  s"${if e.committed then "error" else "failure"} ${e.pos}: ${e.msg}"
 
 // An expression, read as a statement reads it.
 expr(text: string) -> string = shown(parseExpr(text), show)
@@ -27,6 +32,10 @@ file(text: string) -> string = shown(parseModule(text), showModule)
 // `body` as the statements of a function in a module, printed as that function's body; an error
 // as `file` shows it.
 body(text: string) -> string
-    val r = parseModule("module m\nfn f() {\n" + text + "\n}")
-    if not r.errors().isEmpty then return shown(r, showModule)
-    showModule(r.get()).stripPrefix("(module m)\n(fn f () (block").stripSuffix(")").stripSuffix(")").trim
+  val r = parseModule("module m\nfn f() {\n" + text + "\n}")
+  if not r.errors().isEmpty then return shown(r, showModule)
+  showModule(r.get())
+    .stripPrefix("(module m)\n(fn f () (block")
+    .stripSuffix(")")
+    .stripSuffix(")")
+    .trim

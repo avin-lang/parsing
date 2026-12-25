@@ -47,7 +47,7 @@ grammar of tokens names its rules `Rule[Tokens[Tok], T]`, or an alias of its own
     Parser[T](run: @sendable Input -> Option[T], name: string = "") -> Parser[T] = Rule(run, name)
 
     impl[I: Reader, T] Display for Rule[I, T]
-        display(out: Writer, spec: FormatSpec) = out.write(s"Parser ($name)")
+      display(out: Writer, spec: FormatSpec) = out.write(s"Parser ($name)")
 
 ## Sequence
 
@@ -79,37 +79,37 @@ Every combinator that joins two rules reads what both read. Each takes the other
 `p` a `Parser`, reads text, and so does `success(0) | p`, the receiver there reading any reader.
 
     impl[I: Reader, T] Rule[I, T]
-        // This parser, then `next`: both values.
-        ~[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, (T, U)]
-            val q = later(next)
-            Rule(input ->
-                run(input) match
-                    Some(a) -> q.run(input) match
-                        Some(b) -> Some((a, b))
-                        None -> None
-                    None -> None)
+      // This parser, then `next`: both values.
+      ~[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, (T, U)]
+        val q = later(next)
+        Rule(input ->
+          run(input) match
+            Some(a) -> q.run(input) match
+              Some(b) -> Some((a, b))
+              None -> None
+            None -> None)
 
 Much of a grammar is punctuation whose value nobody wants: the brackets around a list, the colon
 after a key. The arrow points at the side that is kept: `p ~> q` keeps `q`'s value and `p <~ q`
 keeps `p`'s, so `literal("[") ~> items <~ literal("]")` is the items alone.
 
-        // This parser, then `next`, whose value is kept.
-        ~>[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, U]
-            val q = later(next)
-            Rule(input ->
-                run(input) match
-                    Some(_) -> q.run(input)
-                    None -> None)
+      // This parser, then `next`, whose value is kept.
+      ~>[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, U]
+        val q = later(next)
+        Rule(input ->
+          run(input) match
+            Some(_) -> q.run(input)
+            None -> None)
 
-        // This parser, then `next`, whose value is dropped.
-        <~[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, T]
-            val q = later(next)
-            Rule(input ->
-                run(input) match
-                    Some(a) -> q.run(input) match
-                        Some(_) -> Some(a)
-                        None -> None
-                    None -> None)
+      // This parser, then `next`, whose value is dropped.
+      <~[J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, T]
+        val q = later(next)
+        Rule(input ->
+          run(input) match
+            Some(a) -> q.run(input) match
+              Some(_) -> Some(a)
+              None -> None
+            None -> None)
 
 `p ~! q` is `p ~ q` with a **commit point** between them. Once `p` has succeeded the grammar knows
 which rule it is in, so a failure of `q` sets the input's `committed` flag, and every alternative
@@ -117,18 +117,18 @@ above it gives up instead of trying another branch from the start. The parse the
 `Error` rather than a `Failure`. After `literal("let") ~! ident`, a missing name is reported as the
 name `let` wanted, rather than as whatever the next kind of statement would have begun with.
 
-        // This parser, then `next`, committed: once this parser has succeeded, a failure of `next` fails
-        // the whole parse instead of letting an alternative be tried.
-        ~![J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, (T, U)]
-            val q = later(next)
-            Rule(input ->
-                run(input) match
-                    Some(a) -> q.run(input) match
-                        Some(b) -> Some((a, b))
-                        None ->
-                            input.committed = true
-                            None
-                    None -> None)
+      // This parser, then `next`, committed: once this parser has succeeded, a failure of `next` fails
+      // the whole parse instead of letting an alternative be tried.
+      ~![J: I, U](@sendable next: -> Rule[J, U]) -> Rule[J, (T, U)]
+        val q = later(next)
+        Rule(input ->
+          run(input) match
+            Some(a) -> q.run(input) match
+              Some(b) -> Some((a, b))
+              None ->
+                input.committed = true
+                None
+            None -> None)
 
 ## Choice
 
@@ -136,48 +136,48 @@ name `let` wanted, rather than as whatever the next kind of statement would have
 Backtracking is a single assignment, since the offset is the only thing a parser moves. A
 committed failure is not retried.
 
-        // This parser, or `other` from the same place when this one fails before a commit point.
-        |[J: I](@sendable other: -> Rule[J, T]) -> Rule[J, T]
-            val q = later(other)
-            Rule(input ->
-                val start = input.offset
-                val mark = input.errorCount()
-                run(input) match
-                    Some(a) -> Some(a)
-                    None ->
-                        if input.committed then return None
-                        input.offset = start
-                        input.dropErrors(mark)
-                        q.run(input))
+      // This parser, or `other` from the same place when this one fails before a commit point.
+      |[J: I](@sendable other: -> Rule[J, T]) -> Rule[J, T]
+        val q = later(other)
+        Rule(input ->
+          val start = input.offset
+          val mark = input.errorCount()
+          run(input) match
+            Some(a) -> Some(a)
+            None ->
+              if input.committed then return None
+              input.offset = start
+              input.dropErrors(mark)
+              q.run(input))
 
 `p ||| q` tries both from the same place and keeps whichever read further: the longest match, for
 alternatives that share a beginning and that no order of `|` gets right, such as `<` and `<=`
 written as separate rules. Where both read as far, `p` wins. Where only one succeeds, it is that
 one, and where both fail the parse fails with what both expected.
 
-        // This parser or `other`, from the same place, whichever reads further; this one when both read
-        // as far.
-        |||[J: I](@sendable other: -> Rule[J, T]) -> Rule[J, T]
-            val q = later(other)
-            Rule(input ->
-                val start = input.offset
-                val mark = input.errorCount()
-                val a = run(input)
-                if input.committed then return None
-                val endA = input.offset
-                val errorsA = input.takeErrors(mark)
-                input.offset = start
-                val b = q.run(input)
-                if input.committed then return None
-                a match
-                    Some(x) -> b match
-                        Some(y) if input.offset > endA -> Some(y)
-                        _ ->
-                            input.offset = endA
-                            input.dropErrors(mark)
-                            input.addErrors(errorsA)
-                            Some(x)
-                    None -> b)
+      // This parser or `other`, from the same place, whichever reads further; this one when both read
+      // as far.
+      |||[J: I](@sendable other: -> Rule[J, T]) -> Rule[J, T]
+        val q = later(other)
+        Rule(input ->
+          val start = input.offset
+          val mark = input.errorCount()
+          val a = run(input)
+          if input.committed then return None
+          val endA = input.offset
+          val errorsA = input.takeErrors(mark)
+          input.offset = start
+          val b = q.run(input)
+          if input.committed then return None
+          a match
+            Some(x) -> b match
+              Some(y) if input.offset > endA -> Some(y)
+              _ ->
+                input.offset = endA
+                input.dropErrors(mark)
+                input.addErrors(errorsA)
+                Some(x)
+            None -> b)
 
 ## Values
 
@@ -186,20 +186,20 @@ fixed value, which is how a keyword becomes a constant: `literal("null") ^^^ JNu
 name and evaluated at each success, so an operator's function, `literal("+") ^^^ ((a, b) -> a + b)`,
 is made where the parser runs rather than kept and shared by every thread that runs it.
 
-        // The value given to `f`.
-        ^^[U](@sendable f: T ->U) -> Rule[I, U] = map(f)
+      // The value given to `f`.
+      ^^[U](@sendable f: T -> U) -> Rule[I, U] = map(f)
 
-        // The value given to `f`.
-        map[U](@sendable f: T ->U) -> Rule[I, U] = Rule(input ->
-            run(input) match
-                Some(a) -> Some(f(a))
-                None -> None)
+      // The value given to `f`.
+      map[U](@sendable f: T -> U) -> Rule[I, U] = Rule(input ->
+        run(input) match
+          Some(a) -> Some(f(a))
+          None -> None)
 
-        // `value` in place of what was read, evaluated at each success.
-        ^^^[U](@sendable value: -> U) -> Rule[I, U] = Rule(input ->
-            run(input) match
-                Some(_) -> Some(value)
-                None -> None)
+      // `value` in place of what was read, evaluated at each success.
+      ^^^[U](@sendable value: -> U) -> Rule[I, U] = Rule(input ->
+        run(input) match
+          Some(_) -> Some(value)
+          None -> None)
 
 `p ^? f` filters and maps in one step: `f` is a `PartialFunction`, and where it is not defined at
 the value the parser fails, back where it started so that an alternative can try the same text. A
@@ -208,37 +208,40 @@ the value the parser fails, back where it started so that an alternative can try
 was wanted, given the value that was refused; the first says `value the function is defined at`.
 With two arguments it is called with a dot: `p.^?(f, n -> s"$n is out of range")`.
 
-        // The value given to `f`, where `f` is defined at it; a failure where this parser started,
-        // expecting `value the function is defined at`, elsewhere.
-        ^?[U](@sendable f: PartialFunction[T, U]) -> Rule[I, U] = self.^?(f, a -> "value the function is defined at")
+      // The value given to `f`, where `f` is defined at it; a failure where this parser started,
+      // expecting `value the function is defined at`, elsewhere.
+      ^?[U](@sendable f: PartialFunction[T, U]) -> Rule[I, U] = self.^?(
+        f,
+        a -> "value the function is defined at",
+      )
 
-        // The value given to `f`, where `f` is defined at it; a failure where this parser started,
-        // expecting `error` of the value, elsewhere.
-        ^?[U](@sendable f: PartialFunction[T, U], @sendable error: T -> string) -> Rule[I, U]
-            Rule(input ->
-                val start = input.offset
-                run(input) match
-                    Some(a) -> f.lift()(a) match
-                        Some(b) -> Some(b)
-                        None -> refuse(input, start, error(a))
-                    None -> None)
+      // The value given to `f`, where `f` is defined at it; a failure where this parser started,
+      // expecting `error` of the value, elsewhere.
+      ^?[U](@sendable f: PartialFunction[T, U], @sendable error: T -> string) -> Rule[I, U]
+        Rule(input ->
+          val start = input.offset
+          run(input) match
+            Some(a) -> f.lift()(a) match
+              Some(b) -> Some(b)
+              None -> refuse(input, start, error(a))
+            None -> None)
 
 `flatMap` lets what was read choose what is read next: a closing tag that must repeat the opening
 one, a length followed by that many items. `into` and `>>` are the same under the names a grammar
 reads best with: `ident into (open -> ... literal(open))`, or `ident >> (open -> ... literal(open))`.
 `>>` binds at the precedence of a shift, looser than `~` and `^^`.
 
-        // The parser `f` makes of the value, run where this one stopped.
-        flatMap[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = Rule(input ->
-            run(input) match
-                Some(a) -> f(a).run(input)
-                None -> None)
+      // The parser `f` makes of the value, run where this one stopped.
+      flatMap[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = Rule(input ->
+        run(input) match
+          Some(a) -> f(a).run(input)
+          None -> None)
 
-        // `flatMap(f)`.
-        into[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = flatMap(f)
+      // `flatMap(f)`.
+      into[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = flatMap(f)
 
-        // `flatMap(f)`.
-        >>[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = flatMap(f)
+      // `flatMap(f)`.
+      >>[J: I, U](@sendable f: T -> Rule[J, U]) -> Rule[J, U] = flatMap(f)
 
 `filter` refuses a value the grammar can read but does not accept: a name that is a keyword, a
 number out of range. The refusal is reported where the value began, since that is where the text
@@ -247,25 +250,25 @@ went wrong, and the input is moved back there so an alternative can try the same
 `ident.filter(n -> !keywords.contains(n)).withFailureMessage("name that is not a keyword")`.
 `withFilter` is the same, for a `for` with a guard.
 
-        // The value when `p` accepts it; otherwise a failure where this parser started, expecting `value
-        // the filter accepts`.
-        filter(@sendable p: T -> bool) -> Rule[I, T] = Rule(input ->
-            val start = input.offset
-            run(input) match
-                Some(a) if p(a) -> Some(a)
-                Some(_) -> refuse(input, start, "value the filter accepts")
-                None -> None)
+      // The value when `p` accepts it; otherwise a failure where this parser started, expecting `value
+      // the filter accepts`.
+      filter(@sendable p: T -> bool) -> Rule[I, T] = Rule(input ->
+        val start = input.offset
+        run(input) match
+          Some(a) if p(a) -> Some(a)
+          Some(_) -> refuse(input, start, "value the filter accepts")
+          None -> None)
 
-        // `filter(p)`.
-        withFilter(@sendable p: T -> bool) -> Rule[I, T] = filter(p)
+      // `filter(p)`.
+      withFilter(@sendable p: T -> bool) -> Rule[I, T] = filter(p)
 
 ## Names and messages
 
 `named` gives a parser the name it shows as, for a grammar's own debugging. It changes nothing about
 what is parsed or reported.
 
-        // This parser, showing as `Parser (n)`.
-        named(n: string) -> Rule[I, T] = Rule(run, n)
+      // This parser, showing as `Parser (n)`.
+      named(n: string) -> Rule[I, T] = Rule(run, n)
 
 `withFailureMessage` replaces what a failure says, as `input.lavin` explains: a rule that fails
 without getting past its first character is reported as expecting `msg`, in place of everything its
@@ -276,26 +279,26 @@ rule began.
 `withErrorMessage` does the same for a failure past a commit point, wherever it happened, since
 such a failure is final.
 
-        // This parser, reported as expecting `msg` when it fails without getting past its first
-        // character, in place of the expectations of the parsers it is made of.
-        withFailureMessage(msg: string) -> Rule[I, T] = Rule(input ->
-            val start = input.offset
-            if not input.handleWhiteSpace() then return None
-            val token = input.offset
-            input.offset = start
-            val markStart = input.expectationsAt(start)
-            val markToken = input.expectationsAt(token)
-            val r = run(input)
-            if r is None and not input.committed
-                input.relabel(start, markStart, msg)
-                if token != start then input.relabel(token, markToken, msg)
-            r)
+      // This parser, reported as expecting `msg` when it fails without getting past its first
+      // character, in place of the expectations of the parsers it is made of.
+      withFailureMessage(msg: string) -> Rule[I, T] = Rule(input ->
+        val start = input.offset
+        if not input.handleWhiteSpace() then return None
+        val token = input.offset
+        input.offset = start
+        val markStart = input.expectationsAt(start)
+        val markToken = input.expectationsAt(token)
+        val r = run(input)
+        if r is None and not input.committed
+          input.relabel(start, markStart, msg)
+          if token != start then input.relabel(token, markToken, msg)
+        r)
 
-        // This parser, reported as expecting `msg` when it fails past a commit point.
-        withErrorMessage(msg: string) -> Rule[I, T] = Rule(input ->
-            val r = run(input)
-            if r is None and input.committed then input.reword(msg)
-            r)
+      // This parser, reported as expecting `msg` when it fails past a commit point.
+      withErrorMessage(msg: string) -> Rule[I, T] = Rule(input ->
+        val r = run(input)
+        if r is None and input.committed then input.reword(msg)
+        r)
 
 A value that `filter` or `^?` refuses began after the white space its parser skipped, so that is
 where the failure is recorded, rather than at the space before it; the input still goes back to where
@@ -304,11 +307,11 @@ the parser started.
     // Fails, expecting `what` where the value read from `start` began, after the grammar's white space,
     // with the input back at `start`.
     private refuse[T](input: Reader, start: int, what: string) -> Option[T]
-        input.offset = start
-        if not input.handleWhiteSpace() then return None
-        input.expect(what)
-        input.offset = start
-        None
+      input.offset = start
+      if not input.handleWhiteSpace() then return None
+      input.expect(what)
+      input.offset = start
+      None
 
 ## Repetition
 
@@ -323,40 +326,40 @@ is `repeated`, below, shared by `rep` and `rep1`.
     // ends the repetition without adding its value, so a parser that can succeed on nothing does not
     // loop.
     rep[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, List[T]]
-        val q = later(p)
-        Rule(input -> repeated(q, input, Buffer[T]()))
+      val q = later(p)
+      Rule(input -> repeated(q, input, Buffer[T]()))
 
     // As `rep`, at least once.
     rep1[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, List[T]]
-        val q = later(p)
-        Rule(input -> atLeastOnce(q, q, input))
+      val q = later(p)
+      Rule(input -> atLeastOnce(q, q, input))
 
 `rep1(first, p)` reads one `first`, then `p` as many times as it succeeds: a name whose first
 character is a letter and whose others may be digits too.
 
     // One `first`, then the values of `p` as many times as it succeeds.
     rep1[I: Reader, T](@sendable first: -> Rule[I, T], @sendable p: -> Rule[I, T]) -> Rule[I, List[T]]
-        val f = later(first)
-        val q = later(p)
-        Rule(input -> atLeastOnce(f, q, input))
+      val f = later(first)
+      val q = later(p)
+      Rule(input -> atLeastOnce(f, q, input))
 
     // One `first`, then `p` as many times as it succeeds.
     private atLeastOnce[I: Reader, T](first: Rule[I, T], p: Rule[I, T], input: I) -> Option[List[T]]
-        val items = Buffer[T]()
-        items.addOne(first.run(input)?)
-        repeated(p, input, items)
+      val items = Buffer[T]()
+      items.addOne(first.run(input)?)
+      repeated(p, input, items)
 
 `repN(n, p)` reads exactly `n` values: a count read earlier, a fixed shape such as the four digits
 of an escape. It fails if `p` fails before the `n`th, and reads nothing after it.
 
     // Exactly `num` values of `p`.
     repN[I: Reader, T](num: int, @sendable p: -> Rule[I, T]) -> Rule[I, List[T]]
-        val q = later(p)
-        Rule(input ->
-            val items = Buffer[T]()
-            for _ in 0..<num
-                items.addOne(q.run(input)?)
-            Some(items.toList))
+      val q = later(p)
+      Rule(input ->
+        val items = Buffer[T]()
+        for _ in 0..<num
+          items.addOne(q.run(input)?)
+        Some(items.toList))
 
 `repsep` reads values with separators between them. A separator promises another value, so
 `[1, 2,]` fails at the `]` rather than quietly accepting the trailing comma. The loop is
@@ -365,24 +368,24 @@ of an escape. It fails if `p` fails before the `n`th, and reads nothing after it
     // The values of `p` separated by `q`, none included. A separator must be followed by a value,
     // and a separator and value that together read nothing end the repetition.
     repsep[I: Reader, T, S](@sendable p: -> Rule[I, T], @sendable q: -> Rule[I, S]) -> Rule[I, List[T]]
-        val v = later(p)
-        val s = later(q)
-        Rule(input ->
-            val start = input.offset
-            val mark = input.errorCount()
-            v.run(input) match
-                Some(a) -> separated(v, s, input, a)
-                None ->
-                    if input.committed then return None
-                    input.offset = start
-                    input.dropErrors(mark)
-                    Some(List.empty[T]()))
+      val v = later(p)
+      val s = later(q)
+      Rule(input ->
+        val start = input.offset
+        val mark = input.errorCount()
+        v.run(input) match
+          Some(a) -> separated(v, s, input, a)
+          None ->
+            if input.committed then return None
+            input.offset = start
+            input.dropErrors(mark)
+            Some(List.empty[T]()))
 
     // As `repsep`, at least one value.
     rep1sep[I: Reader, T, S](@sendable p: -> Rule[I, T], @sendable q: -> Rule[I, S]) -> Rule[I, List[T]]
-        val v = later(p)
-        val s = later(q)
-        Rule(input -> v.run(input).flatMap(a -> separated(v, s, input, a)))
+      val v = later(p)
+      val s = later(q)
+      Rule(input -> v.run(input).flatMap(a -> separated(v, s, input, a)))
 
 Both loops have the same shape: remember where the next run starts, run, and on failure go back
 there and stop. They stop also when a run read nothing. A committed failure is not a stop but a
@@ -391,44 +394,49 @@ any error it recovered from with it, as `recover` below explains.
 
     // `p` run as many times as it succeeds, added to `items`.
     private repeated[I: Reader, T](p: Rule[I, T], input: I, items: Buffer[T]) -> Option[List[T]]
-        loop
-            val start = input.offset
-            val mark = input.errorCount()
-            p.run(input) match
-                Some(a) ->
-                    if input.offset == start
-                        input.dropErrors(mark)
-                        break
-                    items.addOne(a)
-                None ->
-                    if input.committed then return None
-                    input.offset = start
-                    input.dropErrors(mark)
-                    break
-        Some(items.toList)
+      loop
+        val start = input.offset
+        val mark = input.errorCount()
+        p.run(input) match
+          Some(a) ->
+            if input.offset == start
+              input.dropErrors(mark)
+              break
+            items.addOne(a)
+          None ->
+            if input.committed then return None
+            input.offset = start
+            input.dropErrors(mark)
+            break
+      Some(items.toList)
 
 In `separated` the separator is optional but the value after it is not. A separator that fails ends
 the list where it began; a value that fails after a separator fails the list, which is what makes
 a trailing separator an error. `?` returns the `None` at once.
 
     // `first`, then the values of `p` after each `sep`.
-    private separated[I: Reader, T, S](p: Rule[I, T], sep: Rule[I, S], input: I, first: T) -> Option[List[T]]
-        val items = Buffer[T]()
-        items.addOne(first)
-        loop
-            val start = input.offset
-            val mark = input.errorCount()
-            if sep.run(input) is None
-                if input.committed then return None
-                input.offset = start
-                input.dropErrors(mark)
-                break
-            val a = p.run(input)?
-            if input.offset == start
-                input.dropErrors(mark)
-                break
-            items.addOne(a)
-        Some(items.toList)
+    private separated[I: Reader, T, S](
+        p: Rule[I, T],
+        sep: Rule[I, S],
+        input: I,
+        first: T,
+    ) -> Option[List[T]]
+      val items = Buffer[T]()
+      items.addOne(first)
+      loop
+        val start = input.offset
+        val mark = input.errorCount()
+        if sep.run(input) is None
+          if input.committed then return None
+          input.offset = start
+          input.dropErrors(mark)
+          break
+        val a = p.run(input)?
+        if input.offset == start
+          input.dropErrors(mark)
+          break
+        items.addOne(a)
+      Some(items.toList)
 
 ## Optional parts and commit points
 
@@ -437,28 +445,28 @@ nothing, when it does not.
 
     // `Some` of the value of `p`, or `None` without reading anything when `p` fails.
     opt[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, Option[T]]
-        val q = later(p)
-        Rule(input ->
-            val start = input.offset
-            val mark = input.errorCount()
-            q.run(input) match
-                Some(a) -> Some(Some(a))
-                None ->
-                    if input.committed then return None
-                    input.offset = start
-                    input.dropErrors(mark)
-                    Some(None))
+      val q = later(p)
+      Rule(input ->
+        val start = input.offset
+        val mark = input.errorCount()
+        q.run(input) match
+          Some(a) -> Some(Some(a))
+          None ->
+            if input.committed then return None
+            input.offset = start
+            input.dropErrors(mark)
+            Some(None))
 
 `commit(p)` makes a failure of `p` final, as `~!` does for what follows its left side: the parse
 answers an `Error` naming what `p` expected.
 
     // `p`, whose failure fails the whole parse.
     commit[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, T]
-        val q = later(p)
-        Rule(input ->
-            val r = q.run(input)
-            if r is None then input.committed = true
-            r)
+      val q = later(p)
+      Rule(input ->
+        val r = q.run(input)
+        if r is None then input.committed = true
+        r)
 
 ## Recovering from errors
 
@@ -510,18 +518,22 @@ keeps, so neither has anything to recover.
     // was expected and the commit are cleared, and the value is `onError` of the message and the
     // position. Where `p` and `sync` read nothing, one character is skipped; where `sync` fails, the
     // `recover` fails as `p` did.
-    recover[I: Reader, T, U](@sendable p: -> Rule[I, T], @sendable sync: -> Rule[I, U], @sendable onError: (string, Position) -> T) -> Rule[I, T]
-        val q = later(p)
-        val s = later(sync)
-        Rule(input ->
-            val start = input.offset
-            val r = q.run(input)
-            if r is Some(_) or input.lookingAhead > 0 or input.skippingWhiteSpace() then return r
-            val e = input.recoverFrom(start, () -> s.run(input) is Some(_))?
-            if input.offset <= start
-                input.offset = start
-                if not input.atEnd() then input.skipOne()
-            Some(onError(e.msg, e.pos)))
+    recover[I: Reader, T, U](
+        @sendable p: -> Rule[I, T],
+        @sendable sync: -> Rule[I, U],
+        @sendable onError: (string, Position) -> T,
+    ) -> Rule[I, T]
+      val q = later(p)
+      val s = later(sync)
+      Rule(input ->
+        val start = input.offset
+        val r = q.run(input)
+        if r is Some(_) or input.lookingAhead > 0 or input.skippingWhiteSpace() then return r
+        val e = input.recoverFrom(start, () -> s.run(input) is Some(_))?
+        if input.offset <= start
+          input.offset = start
+          if not input.atEnd() then input.skipOne()
+        Some(onError(e.msg, e.pos)))
 
 ## Positions
 
@@ -548,11 +560,11 @@ value. Assigning `pos` directly replaces it, for a program that means to.
 
     // A value that remembers where in the text it began.
     trait Positional
-        // Where the value began, or `None` while no position has been set.
-        var pos: Option[Position] = None
+      // Where the value began, or `None` while no position has been set.
+      var pos: Option[Position] = None
 
-        // Records where the value began, unless it already has a position.
-        setPos(at: Position) = if pos.isEmpty then pos = Some(at)
+      // Records where the value began, unless it already has a position.
+      setPos(at: Position) = if pos.isEmpty then pos = Some(at)
 
 `positioned(p)` is `p` with its value's position set to where `p` began. It skips the grammar's
 white space first, so the position is the value's own and not that of the space before it.
@@ -560,15 +572,15 @@ white space first, so the position is the value's own and not that of the space 
     // The value of `p`, positioned where `p` starts after any white space, unless it already has a
     // position.
     positioned[I: Reader, T: Positional](@sendable p: -> Rule[I, T]) -> Rule[I, T]
-        val q = later(p)
-        Rule(input ->
-            if not input.handleWhiteSpace() then return None
-            val start = input.offset
-            q.run(input) match
-                Some(a) ->
-                    if a.pos.isEmpty then a.setPos(input.position(start))
-                    Some(a)
-                None -> None)
+      val q = later(p)
+      Rule(input ->
+        if not input.handleWhiteSpace() then return None
+        val start = input.offset
+        q.run(input) match
+          Some(a) ->
+            if a.pos.isEmpty then a.setPos(input.position(start))
+            Some(a)
+          None -> None)
 
 A value that is not a node, a lexer's token most often, takes its place from `spanned(p)`: the
 value of `p` with where it began, after white space as `positioned` places it, and where it ended,
@@ -584,12 +596,12 @@ lazy val word: Parser[Tok] = spanned(ident) ^^ (s -> Word(s.value, s.start, s.en
 
     // The value of `p`, with where `p` starts after any white space and where it stops.
     spanned[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, Spanned[T]]
-        val q = later(p)
-        Rule(input ->
-            if not input.handleWhiteSpace() then return None
-            val start = input.offset
-            val a = q.run(input)?
-            Some(Spanned(a, input.position(start), input.pos())))
+      val q = later(p)
+      Rule(input ->
+        if not input.handleWhiteSpace() then return None
+        val start = input.offset
+        val a = q.run(input)?
+        Some(Spanned(a, input.position(start), input.pos())))
 
 ## Operators and their grouping
 
@@ -605,34 +617,46 @@ followed by any number of arguments lists, a value followed by `.field` selectio
 
     // One `p` or more separated by `q`, combined from the left by the functions `q` yields:
     // `1 - 2 - 3` is `(1 - 2) - 3`.
-    chainl1[I: Reader, T](@sendable p: -> Rule[I, T], @sendable q: -> Rule[I, (T, T) -> T]) -> Rule[I, T]
-        val v = later(p)
-        val o = later(q)
-        Rule(input -> leftFolded(v, v, o, input))
+    chainl1[I: Reader, T](
+        @sendable p: -> Rule[I, T],
+        @sendable q: -> Rule[I, (T, T) -> T],
+    ) -> Rule[I, T]
+      val v = later(p)
+      val o = later(q)
+      Rule(input -> leftFolded(v, v, o, input))
 
     // One `first`, then any number of `p` each after a `q`, combined from the left by the functions
     // `q` yields.
-    chainl1[I: Reader, T, U](@sendable first: -> Rule[I, T], @sendable p: -> Rule[I, U], @sendable q: -> Rule[I, (T, U) -> T]) -> Rule[I, T]
-        val f = later(first)
-        val v = later(p)
-        val o = later(q)
-        Rule(input -> leftFolded(f, v, o, input))
+    chainl1[I: Reader, T, U](
+        @sendable first: -> Rule[I, T],
+        @sendable p: -> Rule[I, U],
+        @sendable q: -> Rule[I, (T, U) -> T],
+    ) -> Rule[I, T]
+      val f = later(first)
+      val v = later(p)
+      val o = later(q)
+      Rule(input -> leftFolded(f, v, o, input))
 
     // `first`, then `p` after each `q`, folded from the left.
-    private leftFolded[I: Reader, T, U](first: Rule[I, T], p: Rule[I, U], q: Rule[I, (T, U) -> T], input: I) -> Option[T]
-        var acc = first.run(input)?
-        loop
-            val start = input.offset
-            val mark = input.errorCount()
-            val g = q.run(input) match
-                Some(g) -> g
-                None ->
-                    if input.committed then return None
-                    input.offset = start
-                    input.dropErrors(mark)
-                    break
-            acc = g(acc, p.run(input)?)
-        Some(acc)
+    private leftFolded[I: Reader, T, U](
+        first: Rule[I, T],
+        p: Rule[I, U],
+        q: Rule[I, (T, U) -> T],
+        input: I,
+    ) -> Option[T]
+      var acc = first.run(input)?
+      loop
+        val start = input.offset
+        val mark = input.errorCount()
+        val g = q.run(input) match
+          Some(g) -> g
+          None ->
+            if input.committed then return None
+            input.offset = start
+            input.dropErrors(mark)
+            break
+        acc = g(acc, p.run(input)?)
+      Some(acc)
 
 `chainr1` groups from the right, and folds into a value of a type of its own. It reads
 `x₀ q₁ x₁ q₂ x₂ … qₙ xₙ` and answers `combine(x₀, f₁(x₁, f₂(x₂, … fₙ(xₙ, first))))`, where each
@@ -647,31 +671,36 @@ stack.
 
     // One `p` or more separated by `q`, folded from the right into `first` by the functions `q`
     // yields, the first value joined to the fold by `combine`.
-    chainr1[I: Reader, T, U: Sendable](@sendable p: -> Rule[I, T], @sendable q: -> Rule[I, (T, U) -> U], @sendable combine: (T, U) -> U, first: U) -> Rule[I, U]
-        val v = later(p)
-        val o = later(q)
-        Rule(input ->
-            val values = Buffer[T]()
-            val fs = Buffer[(T, U) -> U]()
-            values.addOne(v.run(input)?)
-            loop
-                val start = input.offset
-                val mark = input.errorCount()
-                val g = o.run(input) match
-                    Some(g) -> g
-                    None ->
-                        if input.committed then return None
-                        input.offset = start
-                        input.dropErrors(mark)
-                        break
-                fs.addOne(g)
-                values.addOne(v.run(input)?)
-            var acc = first
-            var i = fs.length - 1
-            while i >= 0
-                acc = fs(i)(values(i + 1), acc)
-                i -= 1
-            Some(combine(values(0), acc)))
+    chainr1[I: Reader, T, U: Sendable](
+        @sendable p: -> Rule[I, T],
+        @sendable q: -> Rule[I, (T, U) -> U],
+        @sendable combine: (T, U) -> U,
+        first: U,
+    ) -> Rule[I, U]
+      val v = later(p)
+      val o = later(q)
+      Rule(input ->
+        val values = Buffer[T]()
+        val fs = Buffer[(T, U) -> U]()
+        values.addOne(v.run(input)?)
+        loop
+          val start = input.offset
+          val mark = input.errorCount()
+          val g = o.run(input) match
+            Some(g) -> g
+            None ->
+              if input.committed then return None
+              input.offset = start
+              input.dropErrors(mark)
+              break
+          fs.addOne(g)
+          values.addOne(v.run(input)?)
+        var acc = first
+        var i = fs.length - 1
+        while i >= 0
+          acc = fs(i)(values(i + 1), acc)
+          i -= 1
+        Some(combine(values(0), acc)))
 
 ## Parsers of nothing
 
@@ -689,9 +718,9 @@ they read any reader: each is a `Rule[Reader, T]`, which is a rule over text and
 
     // Fails, expecting `msg`, past a commit point: no alternative is tried after it.
     err[T](msg: string) -> Rule[Reader, T] = Rule(input ->
-        input.expect(msg)
-        input.committed = true
-        None)
+      input.expect(msg)
+      input.committed = true
+      None)
 
 ## Looking ahead
 
@@ -700,14 +729,14 @@ value, and leaves the offset where it was.
 
     // The value of `p`, without reading anything: a look ahead.
     guard[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, T]
-        val q = later(p)
-        Rule(input ->
-            val start = input.offset
-            val mark = input.errorCount()
-            val r = q.run(input)
-            input.offset = start
-            input.dropErrors(mark)
-            r)
+      val q = later(p)
+      Rule(input ->
+        val start = input.offset
+        val mark = input.errorCount()
+        val r = q.run(input)
+        input.offset = start
+        input.dropErrors(mark)
+        r)
 
 `not(p)` succeeds where `p` fails: `if` followed by a letter is the start of a name like
 `iffy`, not the keyword. It restores the commit flag too, since a commit inside a look ahead commits
@@ -720,20 +749,20 @@ error recovered from inside one, by `guard` or `not`, is dropped with what it re
     // Succeeds without reading anything where `p` fails, and fails where `p` succeeds, then expecting
     // the literal read just before, if one was.
     notFollowedBy[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, unit]
-        val q = later(p)
-        Rule(input ->
-            val start = input.offset
-            val committed = input.committed
-            val mark = input.errorCount()
-            input.lookingAhead += 1
-            val r = q.run(input)
-            input.lookingAhead -= 1
-            input.offset = start
-            input.committed = committed
-            input.dropErrors(mark)
-            if r is None then return Some(())
-            input.refuseToken(start)
-            None)
+      val q = later(p)
+      Rule(input ->
+        val start = input.offset
+        val committed = input.committed
+        val mark = input.errorCount()
+        input.lookingAhead += 1
+        val r = q.run(input)
+        input.lookingAhead -= 1
+        input.offset = start
+        input.committed = committed
+        input.dropErrors(mark)
+        if r is None then return Some(())
+        input.refuseToken(start)
+        None)
 
 ## Tracing
 
@@ -743,12 +772,14 @@ shows the order the rules ran in.
 
     // `p`, printing `trying name at line:column` before it runs and what it answered after.
     log[I: Reader, T](@sendable p: -> Rule[I, T], name: string) -> Rule[I, T]
-        val q = later(p)
-        Rule(input ->
-            println(s"trying $name at ${input.pos()}")
-            val r = q.run(input)
-            if r is None then println(s"$name --> failed") else println(s"$name --> parsed up to ${input.pos()}")
-            r)
+      val q = later(p)
+      Rule(input ->
+        println(s"trying $name at ${input.pos()}")
+        val r = q.run(input)
+        if r is None then println(s"$name --> failed") else println(
+          s"$name --> parsed up to ${input.pos()}"
+        )
+        r)
 
 ## Running a parser
 
@@ -759,11 +790,11 @@ the parser expected an operator or the end, and found `)`.
 
     // The value of `p`, which must read to the end of the text.
     phrase[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, T]
-        val q = later(p)
-        Rule(input ->
-            val a = q.run(input)?
-            if not input.handleWhiteSpace() then return None
-            if input.atEnd() then Some(a) else input.fail("end of input"))
+      val q = later(p)
+      Rule(input ->
+        val a = q.run(input)?
+        if not input.handleWhiteSpace() then return None
+        if input.atEnd() then Some(a) else input.fail("end of input"))
 
 A grammar is run by `parse` or `parseAll`. `parse` reads as much as the parser takes, for text that
 goes on in some other language: a number at the start of a line, a header before a body. Its
@@ -794,20 +825,20 @@ module are those of a grammar that keeps both defaults.
     // A grammar of tokens: what white space is, whether it is skipped, and how a text is parsed with
     // it.
     trait RegexParsers
-        // The white space skipped before each token: white space in any script.
-        whiteSpace() -> Parser[unit] = spaces
+      // The white space skipped before each token: white space in any script.
+      whiteSpace() -> Parser[unit] = spaces
 
-        // Whether white space is skipped before each token.
-        skipWhitespace() -> bool = true
+      // Whether white space is skipped before each token.
+      skipWhitespace() -> bool = true
 
-        // The value of the longest beginning of `in` that `p` reads; the result's `next()` is where it
-        // stopped.
-        parse[T](p: Parser[T], in: string) -> ParseResult[T]
-            val input = Input(in, if skipWhitespace() then Some(whiteSpace()) else None)
-            input.result(p.run(input))
+      // The value of the longest beginning of `in` that `p` reads; the result's `next()` is where it
+      // stopped.
+      parse[T](p: Parser[T], in: string) -> ParseResult[T]
+        val input = Input(in, if skipWhitespace() then Some(whiteSpace()) else None)
+        input.result(p.run(input))
 
-        // The value of the whole of `in`: `parse` of `phrase(p)`.
-        parseAll[T](p: Parser[T], in: string) -> ParseResult[T] = parse(phrase(p), in)
+      // The value of the whole of `in`: `parse` of `phrase(p)`.
+      parseAll[T](p: Parser[T], in: string) -> ParseResult[T] = parse(phrase(p), in)
 
     // The grammar whose white space is the default.
     private object DefaultParsers: RegexParsers
@@ -839,13 +870,13 @@ rule would be made anew at every step of every parse.
 
     // The parser `p` names, found the first time it runs rather than where `later` is called.
     private later[I: Reader, T](@sendable p: -> Rule[I, T]) -> Rule[I, T]
-        val kept = Later(() -> p)
-        Rule(input -> kept.parser.run(input))
+      val kept = Later(() -> p)
+      Rule(input -> kept.parser.run(input))
 
     // Where `later` keeps the parser it found: a `lazy val` is made once, whichever thread reads it
     // first, so a grammar held in a module-level value may be run by many threads at once.
     private class Later[I: Reader, T](make: @sendable () -> Rule[I, T])
-        lazy val parser: Rule[I, T] = make()
+      lazy val parser: Rule[I, T] = make()
 
 Each level of nesting is a few calls deep, so how deep a text can nest is bounded by the stack of
 the thread parsing it. An arithmetic grammar takes a few thousand levels of parentheses on the main

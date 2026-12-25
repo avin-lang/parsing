@@ -10,8 +10,8 @@ module tests
 //       print a  # shows 1
 //     b = 2
 import dev.avinlang.parsing.{
-  LaidOut, Layout, Margin, ParseResult, Parser, Position, RegexParsers, Rule, TokenParsers, Tokens, elem, lineBreak,
-  margin, notFollowedBy, opt, recover, rep, rep1, repsep, spanned
+  LaidOut, Layout, Margin, ParseResult, Parser, Position, RegexParsers, Rule, TokenParsers, Tokens,
+  elem, lineBreak, margin, notFollowedBy, opt, recover, rep, rep1, repsep, spanned
 }
 
 // Where a token stands: where it begins and where it ends. Every `At` equals every other, so two
@@ -79,23 +79,22 @@ impl Display for Tok
 // then its names, numbers and symbols. Between tokens it skips spaces, tabs and comments, never a
 // line break.
 object BlocksText: RegexParsers
-  override whiteSpace() -> Parser[unit] = rep(
-    elem("space", c -> c == ' ' or c == '\t') ^^^ () | elem('#') ~ rep(
-      elem("comment", c -> c != '\n' and c != '\r')
-    ) ^^^ ()
-  ) ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' or c == '\t') ^^^ ()
+    | elem('#') ~ rep(elem("comment", c -> c != '\n' and c != '\r')) ^^^ ()) ^^^ ()
 
-  lazy val word: Parser[Tok] = spanned(
-    elem("letter", c -> c.isLetter) ~ rep(elem("letter or digit", c -> c.isLetterOrDigit))
-  ) ^^ (s -> Name((s.value.0 :: s.value.1).mkString(""), At(s.start, s.end)))
-  lazy val number: Parser[Tok] = spanned(rep1(elem("digit", c -> c.isDigit))) ^^ (
-    s -> Num(s.value.mkString("").toLongOption.getOrElse(0), At(s.start, s.end))
-  )
-  lazy val symbol: Parser[Tok] = spanned(
-    elem("symbol", c -> not (c == ' ' or c == '\t' or c == '\n' or c.isLetterOrDigit))
-  ) ^^ (s -> Sym(s"${s.value}", At(s.start, s.end)))
+  lazy val word: Parser[Tok] = spanned(elem("letter", c -> c.isLetter)
+    ~ rep(elem("letter or digit", c -> c.isLetterOrDigit)))
+    ^^ (s -> Name((s.value.0 :: s.value.1).mkString(""), At(s.start, s.end)))
+  lazy val number: Parser[Tok] = spanned(rep1(elem("digit", c -> c.isDigit)))
+    ^^ (s -> Num(s.value.mkString("").toLongOption.getOrElse(0), At(s.start, s.end)))
+  lazy val symbol: Parser[Tok] = spanned(elem(
+    "symbol",
+    c -> not (c == ' ' or c == '\t' or c == '\n' or c.isLetterOrDigit),
+  ))
+    ^^ (s -> Sym(s"${s.value}", At(s.start, s.end)))
   lazy val item: Parser[Tok] = notFollowedBy(lineBreak) ~> (word | number | symbol)
-  lazy val line: Parser[List[Tok]] = (margin ^^ (m -> Line(m))) ~ rep(item) ^^ (match (m, ts) -> m :: ts)
+  lazy val line: Parser[List[Tok]] = (margin ^^ (m -> Line(m))) ~ rep(item)
+    ^^ (match (m, ts) -> m :: ts)
   lazy val lines: Parser[List[List[Tok]]] = repsep(line, lineBreak)
 
 // The layout of Blocks: a block is indented any amount deeper than the one it is in. An indent or
@@ -111,7 +110,8 @@ object BlocksLayout: Layout[Tok]
   override tokenEnd(t: Tok) -> Position = t.end
 
 // The marked lines of `text`, as the lexer reads them.
-marked(text: string) -> Vector[Tok] = BlocksText.parseAll(BlocksText.lines, text).get().flatMap(l -> l).toVector
+marked(text: string) -> Vector[Tok] =
+  BlocksText.parseAll(BlocksText.lines, text).get().flatMap(l -> l).toVector
 
 // The tokens of `text` laid out, with the layout's errors.
 lexed(text: string) -> LaidOut[Tok] = BlocksLayout.layout(marked(text), endOfText(text))
@@ -139,21 +139,23 @@ object Blocks: TokenParsers[Tok]
   lazy val symbol: Rule[Tokens[Tok], Tok] = token("symbol", t -> t is Sym(_, _))
   lazy val newline: Rule[Tokens[Tok], Tok] = token(Newline())
 
-  lazy val assign: Rule[Tokens[Tok], string] = name ~ (token(Sym("=")) ~> number) <~ newline ^^ (
-    match (n, v) -> s"$n = $v"
-  )
-  lazy val printStmt: Rule[Tokens[Tok], string] = token(Name("print")) ~> name <~ newline ^^ (n -> s"print $n")
-  lazy val ifStmt: Rule[Tokens[Tok], string] = token(Name("if")) ~! (name ~ (newline ~> block)) ^^ (
-    match (_, (c, b)) -> s"if $c $b"
-  )
-  lazy val block: Rule[Tokens[Tok], string] = token(Indent()) ~> rep1(stmt) <~ token(Dedent()) ^^ (
-    ss -> s"{${ss.mkString("; ")}}"
-  )
+  lazy val assign: Rule[Tokens[Tok], string] = name ~ (token(Sym("=")) ~> number) <~ newline
+    ^^ (match (n, v) -> s"$n = $v")
+  lazy val printStmt: Rule[Tokens[Tok], string] = token(Name("print")) ~> name <~ newline
+    ^^ (n -> s"print $n")
+  lazy val ifStmt: Rule[Tokens[Tok], string] = token(Name("if")) ~! (name ~ (newline ~> block))
+    ^^ (match (_, (c, b)) -> s"if $c $b")
+  lazy val block: Rule[Tokens[Tok], string] = token(Indent()) ~> rep1(stmt) <~ token(Dedent())
+    ^^ (ss -> s"{${ss.mkString("; ")}}")
   lazy val stmt: Rule[Tokens[Tok], string] = ifStmt | printStmt | assign
   lazy val program: Rule[Tokens[Tok], List[string]] = rep(stmt)
 
   // Everything up to and including the end of the line, or to the end of the tokens.
-  lazy val restOfLine: Rule[Tokens[Tok], unit] = rep(token("anything", t -> not (t is Newline(_)))) ~ opt(newline) ^^^ ()
+  lazy val restOfLine: Rule[Tokens[Tok], unit] = rep(token(
+    "anything",
+    t -> not (t is Newline(_)),
+  )) ~ opt(newline)
+    ^^^ ()
 
   // A statement that recovers at the end of its line, standing as its error's position in angle
   // brackets.
@@ -161,4 +163,5 @@ object Blocks: TokenParsers[Tok]
   lazy val lines: Rule[Tokens[Tok], List[string]] = rep(line)
 
 // `Blocks.parseAll(p, …)` of the tokens of `text`, the end of input where the text ends.
-parseText[T](p: Rule[Tokens[Tok], T], text: string) -> ParseResult[T] = Blocks.parseAll(p, lex(text), endOfText(text))
+parseText[T](p: Rule[Tokens[Tok], T], text: string) -> ParseResult[T] =
+  Blocks.parseAll(p, lex(text), endOfText(text))

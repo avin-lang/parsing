@@ -4,13 +4,20 @@ module tests
 // and its `parse` and `parseAll` skip it before every token, at the end, and before a positioned
 // value. Nothing the white space parser expects is reported, but a commit inside it is an error of
 // the text: an unclosed comment is reported where it begins.
-import dev.avinlang.parsing.{Parser, RegexParsers, acceptSeq, elem, err, guard, ident, literal, log, notFollowedBy, opt, positioned, rep, wholeNumber}
+import dev.avinlang.parsing.{
+  Parser, RegexParsers, acceptSeq, elem, err, guard, ident, literal, log, notFollowedBy, opt,
+  positioned, rep, wholeNumber
+}
 
 // Block comments as white space, a `/*` never closed an error where it begins.
 object Blocky: RegexParsers
-    override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c.isWhitespace) ^^^ () | closedComment | unclosedComment) ^^^ ()
+  override whiteSpace() -> Parser[unit] =
+    rep(elem("space", c -> c.isWhitespace) ^^^ () | closedComment | unclosedComment) ^^^ ()
 
-lazy val closedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(notFollowedBy(acceptSeq("*/".chars)) ~> elem("comment", c -> true)) ~ acceptSeq("*/".chars) ^^^ ()
+lazy val closedComment: Parser[unit] = acceptSeq("/*".chars) ~ rep(
+  notFollowedBy(acceptSeq("*/".chars)) ~> elem("comment", c -> true)
+) ~ acceptSeq("*/".chars)
+  ^^^ ()
 
 lazy val unclosedComment: Parser[unit] = guard(acceptSeq("/*".chars)) ~> err[unit](commentOpen)
 
@@ -18,79 +25,154 @@ val commentOpen = "`*/` to close the comment that begins here"
 
 // As `Strict`, below, with the error reworded.
 object Worded: RegexParsers
-    override whiteSpace() -> Parser[unit] = rep(literal(" ") | (literal("~~") ~! literal("!")).withErrorMessage("`!` after `~~`") ^^^ " ") ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(literal(" ")
+    | (literal("~~") ~! literal("!")).withErrorMessage("`!` after `~~`") ^^^ " ") ^^^ ()
 
 // Comments run from `#` to the end of the line, and count as white space.
 object Commented: RegexParsers
-    override whiteSpace() -> Parser[unit] = rep(elem("white space", c -> c.isWhitespace) ^^^ () | literal("#") ~ rep(elem("comment", c -> c != '\n')) ^^^ ()) ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(elem("white space", c -> c.isWhitespace) ^^^ ()
+    | literal("#") ~ rep(elem("comment", c -> c != '\n')) ^^^ ()) ^^^ ()
 
-    lazy val entry: Parser[string] = ident ~ (literal("=") ~> ident) ^^ (match (k, v) -> s"$k=$v")
+  lazy val entry: Parser[string] = ident ~ (literal("=") ~> ident) ^^ (match (k, v) -> s"$k=$v")
 
 // Every character is the grammar's own.
 object Exact: RegexParsers
-    override skipWhitespace() -> bool = false
+  override skipWhitespace() -> bool = false
 
 // White space is only the space character.
 object Spaced: RegexParsers
-    override whiteSpace() -> Parser[unit] = rep(elem(' ')) ^^^ ()
+  override whiteSpace() -> Parser[unit] = rep(elem(' ')) ^^^ ()
 
 // White space whose parser commits and fails: `~~` must be followed by `!`.
 object Strict: RegexParsers
-    override whiteSpace() -> Parser[unit] = rep(literal(" ") | literal("~~") ~! literal("!") ^^^ " ") ^^^ ()
+  override whiteSpace() -> Parser[unit] =
+    rep(literal(" ") | literal("~~") ~! literal("!") ^^^ " ") ^^^ ()
 
 @test("a grammar's white space may hold comments, and is skipped at the end too")
 comments()
-    assertEq(shown(Commented.parseAll(rep(Commented.entry), "a = b  # one\n# two\nc = d # three")), "[a=b, c=d]")
-    assertEq(shown(Commented.parseAll(rep(Commented.entry), "a = # x\n b")), "[a=b]")
-    assertEq(shown(Commented.parseAll(rep(Commented.entry), "a = # x\n 7")), "failure 2:2: expected identifier, found '7'")
+  assertEq(
+    shown(Commented.parseAll(rep(Commented.entry), "a = b  # one\n# two\nc = d # three")),
+    "[a=b, c=d]",
+  )
+  assertEq(shown(Commented.parseAll(rep(Commented.entry), "a = # x\n b")), "[a=b]")
+  assertEq(
+    shown(Commented.parseAll(rep(Commented.entry), "a = # x\n 7")),
+    "failure 2:2: expected identifier, found '7'",
+  )
 
 @test("a grammar that skips no white space reads every character itself")
 exact()
-    assertEq(shown(Exact.parseAll(literal("a") ~ literal("b"), "ab")), "(a, b)")
-    assertEq(shown(Exact.parseAll(literal("a") ~ literal("b"), "a b")), "failure 1:2: expected `b`, found ' '")
-    assertEq(shown(Exact.parseAll(wholeNumber, "1 ")), "failure 1:2: expected end of input, found ' '")
-    assertEq(shown(Exact.parse(ident, " x")), "failure 1:1: expected identifier, found ' '")
+  assertEq(shown(Exact.parseAll(literal("a") ~ literal("b"), "ab")), "(a, b)")
+  assertEq(
+    shown(Exact.parseAll(literal("a") ~ literal("b"), "a b")),
+    "failure 1:2: expected `b`, found ' '",
+  )
+  assertEq(
+    shown(Exact.parseAll(wholeNumber, "1 ")),
+    "failure 1:2: expected end of input, found ' '",
+  )
+  assertEq(shown(Exact.parse(ident, " x")), "failure 1:1: expected identifier, found ' '")
 
 @test("white space is whatever the grammar says, and positions come after it")
 spaced()
-    assertEq(shown(Spaced.parseAll(literal("a") ~ literal("b"), "a  b")), "(a, b)")
-    assertEq(shown(Spaced.parseAll(literal("a") ~ literal("b"), "a\nb")), "failure 1:2: expected `b`, found '\\n'")
-    assertEq(shown(Spaced.parseAll(rep(positioned(ident ^^ (n -> Node(n)))) ^^ (xs -> xs.map(n -> n.where()).mkString(" ")), "a  bb c")), "a@1:1 bb@1:4 c@1:7")
+  assertEq(shown(Spaced.parseAll(literal("a") ~ literal("b"), "a  b")), "(a, b)")
+  assertEq(
+    shown(Spaced.parseAll(literal("a") ~ literal("b"), "a\nb")),
+    "failure 1:2: expected `b`, found '\\n'",
+  )
+  assertEq(
+    shown(Spaced.parseAll(
+      rep(positioned(ident ^^ (n -> Node(n)))) ^^ (xs -> xs.map(n -> n.where()).mkString(" ")),
+      "a  bb c",
+    )),
+    "a@1:1 bb@1:4 c@1:7",
+  )
 
 @test("a failure inside the white space parser reports nothing")
 quietWhiteSpace()
-    assertEq(shown(Strict.parseAll(literal("a") ~ literal("b"), "a ~~! b")), "(a, b)")
-    assertEq(shown(Strict.parseAll(literal("a") ~ literal("b"), "a x")), "failure 1:3: expected `b`, found 'x'")
-    assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x */ b")), "(a, b)")
-    assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x */ c")), "failure 1:11: expected `b`, found 'c'")
+  assertEq(shown(Strict.parseAll(literal("a") ~ literal("b"), "a ~~! b")), "(a, b)")
+  assertEq(
+    shown(Strict.parseAll(literal("a") ~ literal("b"), "a x")),
+    "failure 1:3: expected `b`, found 'x'",
+  )
+  assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x */ b")), "(a, b)")
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x */ c")),
+    "failure 1:11: expected `b`, found 'c'",
+  )
 
 @test("a commit inside the white space parser is an error of the text, where white space last expected something")
 whiteSpaceErrors()
-    assertEq(shown(Strict.parseAll(literal("a") ~ literal("b") | literal("a") ~ literal("~~c"), "a~~c")), "error 1:4: expected `!`, found 'c'")
-    assertEq(shown(Strict.parseAll(literal("a") ~ literal("b"), "a ~~ b")), "error 1:5: expected `!`, found ' '")
-    // `err` reports its message where it stands: an unclosed comment where it begins.
-    assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x")), s"error 1:3: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b"), "a\n  /* x\n  b")), s"error 2:3: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(literal("a"), "/* x")), s"error 1:1: expected $commentOpen, found '/'")
-    // At the end, after the last token.
-    assertEq(shown(Blocky.parseAll(literal("a"), "a /*")), s"error 1:3: expected $commentOpen, found '/'")
-    // Before every kind of token, and before a positioned value.
-    assertEq(shown(Blocky.parseAll(ident, "/* x")), s"error 1:1: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(wholeNumber, " /* 1")), s"error 1:2: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(positioned(ident ^^ (n -> Node(n))) ^^ (n -> n.where()), "/*")), s"error 1:1: expected $commentOpen, found '/'")
-    // The error is final: no alternative reads the text instead, and no option or repetition hides it.
-    assertEq(shown(Blocky.parseAll(literal("a") ~ literal("b") | literal("a") ~ literal("c"), "a /* x")), s"error 1:3: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(literal("a") ~ opt(literal("b")), "a /* x")), s"error 1:3: expected $commentOpen, found '/'")
-    assertEq(shown(Blocky.parseAll(rep(ident), "a b /* x")), s"error 1:5: expected $commentOpen, found '/'")
-    // Nor can a token that the text holds at the comment read it.
-    assertEq(shown(Blocky.parseAll(literal("a") ~ opt(literal("/")), "a/* x")), s"error 1:2: expected $commentOpen, found '/'")
-    // withErrorMessage rewords it.
-    assertEq(shown(Worded.parseAll(literal("a") ~ literal("b"), "a~~c")), "error 1:4: expected `!` after `~~`, found 'c'")
-    // A look ahead commits nothing and records nothing, white space included.
-    assertEq(shown(Blocky.parseAll(literal("a") <~ notFollowedBy(literal("b")) ~ literal("c"), "a c")), "(a, c)")
-    assertEq(shown(Blocky.parseAll(notFollowedBy(literal("b")) ~> literal("a"), "/* x")), s"error 1:1: expected $commentOpen, found '/'")
+  assertEq(
+    shown(Strict.parseAll(literal("a") ~ literal("b") | literal("a") ~ literal("~~c"), "a~~c")),
+    "error 1:4: expected `!`, found 'c'",
+  )
+  assertEq(
+    shown(Strict.parseAll(literal("a") ~ literal("b"), "a ~~ b")),
+    "error 1:5: expected `!`, found ' '",
+  )
+  // `err` reports its message where it stands: an unclosed comment where it begins.
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ literal("b"), "a /* x")),
+    s"error 1:3: expected $commentOpen, found '/'",
+  )
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ literal("b"), "a\n  /* x\n  b")),
+    s"error 2:3: expected $commentOpen, found '/'",
+  )
+  assertEq(
+    shown(Blocky.parseAll(literal("a"), "/* x")),
+    s"error 1:1: expected $commentOpen, found '/'",
+  )
+  // At the end, after the last token.
+  assertEq(
+    shown(Blocky.parseAll(literal("a"), "a /*")),
+    s"error 1:3: expected $commentOpen, found '/'",
+  )
+  // Before every kind of token, and before a positioned value.
+  assertEq(shown(Blocky.parseAll(ident, "/* x")), s"error 1:1: expected $commentOpen, found '/'")
+  assertEq(
+    shown(Blocky.parseAll(wholeNumber, " /* 1")),
+    s"error 1:2: expected $commentOpen, found '/'",
+  )
+  assertEq(
+    shown(Blocky.parseAll(positioned(ident ^^ (n -> Node(n))) ^^ (n -> n.where()), "/*")),
+    s"error 1:1: expected $commentOpen, found '/'",
+  )
+  // The error is final: no alternative reads the text instead, and no option or repetition hides it.
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ literal("b") | literal("a") ~ literal("c"), "a /* x")),
+    s"error 1:3: expected $commentOpen, found '/'",
+  )
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ opt(literal("b")), "a /* x")),
+    s"error 1:3: expected $commentOpen, found '/'",
+  )
+  assertEq(
+    shown(Blocky.parseAll(rep(ident), "a b /* x")),
+    s"error 1:5: expected $commentOpen, found '/'",
+  )
+  // Nor can a token that the text holds at the comment read it.
+  assertEq(
+    shown(Blocky.parseAll(literal("a") ~ opt(literal("/")), "a/* x")),
+    s"error 1:2: expected $commentOpen, found '/'",
+  )
+  // withErrorMessage rewords it.
+  assertEq(
+    shown(Worded.parseAll(literal("a") ~ literal("b"), "a~~c")),
+    "error 1:4: expected `!` after `~~`, found 'c'",
+  )
+  // A look ahead commits nothing and records nothing, white space included.
+  assertEq(
+    shown(Blocky.parseAll(literal("a") <~ notFollowedBy(literal("b")) ~ literal("c"), "a c")),
+    "(a, c)",
+  )
+  assertEq(
+    shown(Blocky.parseAll(notFollowedBy(literal("b")) ~> literal("a"), "/* x")),
+    s"error 1:1: expected $commentOpen, found '/'",
+  )
 
 @test("log passes the value through")
 logged()
-    assertEq(all(log(literal("a"), "a") ~ log(literal("b"), "b"), "a b"), "(a, b)")
-    assertEq(all(log(literal("a"), "a"), "b"), "failure 1:1: expected `a`, found 'b'")
+  assertEq(all(log(literal("a"), "a") ~ log(literal("b"), "b"), "a b"), "(a, b)")
+  assertEq(all(log(literal("a"), "a"), "b"), "failure 1:1: expected `a`, found 'b'")

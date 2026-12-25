@@ -57,7 +57,8 @@ where the grammar's white space is spaces and tabs, and comments if the language
 never a line break.
 
     // The end of a line, `\r\n` or `\n`, after white space.
-    lazy val lineBreak: Parser[string] = (literal("\r\n") | literal("\n")).withFailureMessage("end of line")
+    lazy val lineBreak: Parser[string] = (literal("\r\n") | literal("\n"))
+      .withFailureMessage("end of line")
 
 ## The rule
 
@@ -110,16 +111,10 @@ text reports every mistake:
       // What is wrong, in words.
       message() -> string = self match
         TabIndent(_) -> "indentation uses a tab"
-        UnevenIndent(
-          m,
-          outer,
-          step
-        ) -> s"this line is indented ${m.width - outer} past its block, and a block is indented $step"
-        Misaligned(
-          m,
-          inner,
-          outer
-        ) -> s"this line's indentation, ${m.width}, lines up with no enclosing block: its block is indented $inner and the one outside it $outer"
+        UnevenIndent(m, outer, step) ->
+          s"this line is indented ${m.width - outer} past its block, and a block is indented $step"
+        Misaligned(m, inner, outer) ->
+          s"this line's indentation, ${m.width}, lines up with no enclosing block: its block is indented $inner and the one outside it $outer"
 
     // An error shows as its line and column and its message.
     impl Display for LayoutError
@@ -275,7 +270,8 @@ the line above and before the line's indents or dedents.
       private indentTo(width: int, m: Margin)
         val top = levels.head
         if width > top
-          if rules.step() > 0 and width != top + rules.step() then errors += UnevenIndent(m, top, rules.step())
+          if rules.step() > 0 and width != top + rules.step()
+            errors += UnevenIndent(m, top, rules.step())
           levels = width :: levels
           out += rules.indentToken(m)
         else

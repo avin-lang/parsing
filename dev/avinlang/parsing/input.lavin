@@ -22,7 +22,7 @@ A position shows as `line:column`, the form editors and compilers use, so an err
 clicked through to its place.
 
     impl Display for Position
-        display(out: Writer, spec: FormatSpec) = out.write(s"$line:$column")
+      display(out: Writer, spec: FormatSpec) = out.write(s"$line:$column")
 
 ## What a parse answers
 
@@ -52,42 +52,42 @@ a token stream, so it answers what every reader does: its `offset`, `atEnd()` an
     // failure past a commit point, with a message. Each holds the input where the parse ended:
     // after the value, or at the furthest place reached.
     data ParseResult[+T]
-        Success(result: T, input: Reader)
-        Failure(msg: string, input: Reader)
-        Error(msg: string, input: Reader)
+      Success(result: T, input: Reader)
+      Failure(msg: string, input: Reader)
+      Error(msg: string, input: Reader)
 
 A result is mostly taken apart by `match`, but the common questions have methods: whether it
 succeeded, its value with a default, and its value changed by a function.
 
     impl[T] ParseResult[T]
-        // The input where the parse ended: after the value on success, at the furthest place reached
-        // otherwise.
-        next() -> Reader = self match
-            Success(_, n) -> n
-            Failure(_, n) -> n
-            Error(_, n) -> n
+      // The input where the parse ended: after the value on success, at the furthest place reached
+      // otherwise.
+      next() -> Reader = self match
+        Success(_, n) -> n
+        Failure(_, n) -> n
+        Error(_, n) -> n
 
-        // Whether the parse succeeded.
-        successful() -> bool = self is Success(_, _)
+      // Whether the parse succeeded.
+      successful() -> bool = self is Success(_, _)
 
-        // Whether the parse failed: the opposite of `successful`.
-        isEmpty() -> bool = not successful()
+      // Whether the parse failed: the opposite of `successful`.
+      isEmpty() -> bool = not successful()
 
-        // The value, which traps when the parse failed.
-        get() -> T = self match
-            Success(a, _) -> a
-            _ -> fail("no result: the parse failed")
+      // The value, which traps when the parse failed.
+      get() -> T = self match
+        Success(a, _) -> a
+        _ -> fail("no result: the parse failed")
 
-        // The value, or `default`, evaluated only when the parse failed.
-        getOrElse(default: -> T) -> T = self match
-            Success(a, _) -> a
-            _ -> default
+      // The value, or `default`, evaluated only when the parse failed.
+      getOrElse(default: -> T) -> T = self match
+        Success(a, _) -> a
+        _ -> default
 
-        // The value given to `f`; a failure stays as it is.
-        map[U](f: T -> U) -> ParseResult[U] = self match
-            Success(a, n) -> Success(f(a), n)
-            Failure(m, n) -> Failure(m, n)
-            Error(m, n) -> Error(m, n)
+      // The value given to `f`; a failure stays as it is.
+      map[U](f: T -> U) -> ParseResult[U] = self match
+        Success(a, n) -> Success(f(a), n)
+        Failure(m, n) -> Failure(m, n)
+        Error(m, n) -> Error(m, n)
 
 A grammar that recovers from its errors, with `recover` in `parser.lavin`, can succeed and still have
 found mistakes in the text. `errors()` lists every one, in the order the parse met them: those it
@@ -95,14 +95,14 @@ recovered from, then the failure it ended in, if it did. A parse with nothing to
 empty list, so `r.errors().isEmpty` is the question "was the text right?", whether or not the
 grammar recovers.
 
-        // Every error the parse met, in order: those `recover` recovered from, then the failure the parse
-        // ended in, if it ended in one. Empty when the text was read without a mistake.
-        errors() -> List[ParseError]
-            val ending = self match
-                Success(_, _) -> Nil
-                Failure(m, n) -> List(ParseError(m, n.pos(), false))
-                Error(m, n) -> List(ParseError(m, n.pos(), true))
-            next().recovered() ++ ending
+      // Every error the parse met, in order: those `recover` recovered from, then the failure the parse
+      // ended in, if it ended in one. Empty when the text was read without a mistake.
+      errors() -> List[ParseError]
+        val ending = self match
+          Success(_, _) -> Nil
+          Failure(m, n) -> List(ParseError(m, n.pos(), false))
+          Error(m, n) -> List(ParseError(m, n.pos(), true))
+        next().recovered() ++ ending
 
 An error is its message, its position, and whether it was past a commit point: the `Failure` or
 `Error` it would have been had nothing recovered from it. It shows as `line:column: message`, the
@@ -112,16 +112,16 @@ form a compiler prints.
     data ParseError(msg: string, pos: Position, committed: bool)
 
     impl Display for ParseError
-        display(out: Writer, spec: FormatSpec) = out.write(s"$pos: $msg")
+      display(out: Writer, spec: FormatSpec) = out.write(s"$pos: $msg")
 
 A result shows as its position, what kind it is, and the value or the message:
 `[1:3] parsed: 42`, ``[2:5] failure: expected `,` or `]`, found '4'``.
 
     impl[T: Display] Display for ParseResult[T]
-        display(out: Writer, spec: FormatSpec) = self match
-            Success(a, n) -> out.write(s"[${n.pos()}] parsed: $a")
-            Failure(m, n) -> out.write(s"[${n.pos()}] failure: $m")
-            Error(m, n) -> out.write(s"[${n.pos()}] error: $m")
+      display(out: Writer, spec: FormatSpec) = self match
+        Success(a, n) -> out.write(s"[${n.pos()}] parsed: $a")
+        Failure(m, n) -> out.write(s"[${n.pos()}] failure: $m")
+        Error(m, n) -> out.write(s"[${n.pos()}] error: $m")
 
 ## The reader
 
@@ -152,26 +152,26 @@ step past it goes.
     // commit point, and the errors recovered from. Parsers read and move `offset`; an alternative
     // that fails is retried from where it started.
     abstract class Reader
-        // How many elements there are: bytes of text, or tokens.
-        length -> int
+      // How many elements there are: bytes of text, or tokens.
+      length -> int
 
-        // Where offset `at` falls in the source, as a person reads it. `at` may be `length`, the end.
-        position(at: int) -> Position
+      // Where offset `at` falls in the source, as a person reads it. `at` may be `length`, the end.
+      position(at: int) -> Position
 
-        // How the element at `at`, which is before the end, shows in a message: `'4'`, `` `then` ``.
-        describeAt(at: int) -> string
+      // How the element at `at`, which is before the end, shows in a message: `'4'`, `` `then` ``.
+      describeAt(at: int) -> string
 
-        // Moves past the element at `offset`, which is before the end: one character, or one token.
-        skipOne() -> unit
+      // Moves past the element at `offset`, which is before the end: one character, or one token.
+      skipOne() -> unit
 
-        // The offset of the next element to read.
-        var offset = 0
-        // Set when a parser fails after a commit point: no alternative is tried after it and the whole
-        // parse fails.
-        var committed = false
-        // How many `not` look aheads are running: while any is, nothing expected is recorded, since
-        // what a look ahead refuses to see is no part of what the text lacks.
-        var lookingAhead = 0
+      // The offset of the next element to read.
+      var offset = 0
+      // Set when a parser fails after a commit point: no alternative is tried after it and the whole
+      // parse fails.
+      var committed = false
+      // How many `not` look aheads are running: while any is, nothing expected is recorded, since
+      // what a look ahead refuses to see is no part of what the text lacks.
+      var lookingAhead = 0
 
 What has failed furthest, and what was expected there, are private: parsers record a failure with
 `expect` and `fail` below and never read the record back. `skipping` is set while the white space
@@ -180,28 +180,28 @@ space error reports. `tokenStart`, `tokenEnd` and `tokenWanted` are the last `li
 `not` just after it names when it refuses what follows. `found` holds the errors `recover` has
 recovered from.
 
-        private var furthest = -1
-        private val expectations = Buffer[string]()
-        // Whether the white space parser is running.
-        private var skipping = false
-        // Where the white space parser last expected something, and what.
-        private var spaceAt = -1
-        private var spaceWanted = ""
-        // Where the last literal began and ended, after its white space, and what it expected.
-        private var tokenStart = -1
-        private var tokenEnd = -1
-        private var tokenWanted = ""
-        // The errors recovered from, in the order they were met.
-        private val found = Buffer[ParseError]()
+      private var furthest = -1
+      private val expectations = Buffer[string]()
+      // Whether the white space parser is running.
+      private var skipping = false
+      // Where the white space parser last expected something, and what.
+      private var spaceAt = -1
+      private var spaceWanted = ""
+      // Where the last literal began and ended, after its white space, and what it expected.
+      private var tokenStart = -1
+      private var tokenEnd = -1
+      private var tokenWanted = ""
+      // The errors recovered from, in the order they were met.
+      private val found = Buffer[ParseError]()
 
 These two, with an `Input`'s or a `Tokens`'s `first()`, are what a hand-written parser needs to look
 at what it reads.
 
-        // Whether everything has been read.
-        atEnd() -> bool = offset >= length
+      // Whether everything has been read.
+      atEnd() -> bool = offset >= length
 
-        // The position of `offset`.
-        pos() -> Position = position(offset)
+      // The position of `offset`.
+      pos() -> Position = position(offset)
 
 ### White space
 
@@ -210,11 +210,11 @@ it. A reader skips white space only where it has a white space parser, which an 
 and a `Tokens` never does. `hasWhiteSpace` says whether there is one, and `runWhiteSpace` runs it
 once, answering whether it succeeded.
 
-        // Whether this reader skips white space before each token.
-        hasWhiteSpace() -> bool = false
+      // Whether this reader skips white space before each token.
+      hasWhiteSpace() -> bool = false
 
-        // Runs the white space parser once, answering whether it succeeded.
-        runWhiteSpace() -> bool = true
+      // Runs the white space parser once, answering whether it succeeded.
+      runWhiteSpace() -> bool = true
 
 `handleWhiteSpace` moves past the grammar's white space. The white space parser is a parser like
 any other, so it may be written with `literal` or `rep`, and those must not skip white space
@@ -237,25 +237,25 @@ token that was about to be read fails and the parse fails with the error. Every 
 white space checks the answer: a custom one does it as `if !input.handleWhiteSpace() then return
 None`.
 
-        // Moves past the grammar's white space, if it skips any. Answers `false`, having recorded the
-        // error and committed, where the white space parser fails past a commit point.
-        handleWhiteSpace() -> bool
-            if skipping or not hasWhiteSpace() then return true
-            val start = offset
-            val wasCommitted = committed
-            committed = false
-            spaceAt = -1
-            skipping = true
-            val read = runWhiteSpace()
-            skipping = false
-            if not read
-                if committed
-                    if spaceAt >= 0 then recordAt(spaceAt, spaceWanted)
-                    offset = start
-                    return false
-                offset = start
-            committed = wasCommitted
-            true
+      // Moves past the grammar's white space, if it skips any. Answers `false`, having recorded the
+      // error and committed, where the white space parser fails past a commit point.
+      handleWhiteSpace() -> bool
+        if skipping or not hasWhiteSpace() then return true
+        val start = offset
+        val wasCommitted = committed
+        committed = false
+        spaceAt = -1
+        skipping = true
+        val read = runWhiteSpace()
+        skipping = false
+        if not read
+          if committed
+            if spaceAt >= 0 then recordAt(spaceAt, spaceWanted)
+            offset = start
+            return false
+          offset = start
+        committed = wasCommitted
+        true
 
 ### Recording what was expected
 
@@ -265,39 +265,39 @@ same place joins them, and a failure before it is forgotten. Nothing is recorded
 either: `if` followed by anything but a letter is the keyword, and the letter `not` looked for is
 not something the text should have had.
 
-        // Records that `what` was expected at `offset`. Only the furthest offset's expectations are kept,
-        // since the text is right up to there. Nothing is recorded while white space is skipped or a
-        // `not` looks ahead.
-        expect(what: string)
-            if lookingAhead > 0 then return
-            if skipping
-                spaceAt = offset
-                spaceWanted = what
-                return
-            if offset > furthest
-                furthest = offset
-                expectations.clear()
-                expectations.addOne(what)
-            elif offset == furthest
-                expectations.addOne(what)
+      // Records that `what` was expected at `offset`. Only the furthest offset's expectations are kept,
+      // since the text is right up to there. Nothing is recorded while white space is skipped or a
+      // `not` looks ahead.
+      expect(what: string)
+        if lookingAhead > 0 then return
+        if skipping
+          spaceAt = offset
+          spaceWanted = what
+          return
+        if offset > furthest
+          furthest = offset
+          expectations.clear()
+          expectations.addOne(what)
+        elif offset == furthest
+          expectations.addOne(what)
 
 A parser fails by answering `None`, and almost always records why at the same moment, so `fail`
 does both and reads as the last line of a parser that gives up: `else input.fail("integer")`.
 
-        // Records that `what` was expected at `offset`, and fails.
-        fail[T](what: string) -> Option[T]
-            expect(what)
-            None
+      // Records that `what` was expected at `offset`, and fails.
+      fail[T](what: string) -> Option[T]
+        expect(what)
+        None
 
-        // Whether the white space parser is running.
-        skippingWhiteSpace() -> bool = skipping
+      // Whether the white space parser is running.
+      skippingWhiteSpace() -> bool = skipping
 
-        // Records that `what` was expected at offset `at`, the input staying where it is.
-        private recordAt(at: int, what: string)
-            val here = offset
-            offset = at
-            expect(what)
-            offset = here
+      // Records that `what` was expected at offset `at`, the input staying where it is.
+      private recordAt(at: int, what: string)
+        val here = offset
+        offset = at
+        expect(what)
+        offset = here
 
 A look ahead that refuses what follows a literal, `literal("if") <~ notFollowedBy(elem("letter", c ->
 c.isLetter))` at `iffy`, has found that the literal was not there after all: the `if` of `iffy`
@@ -307,17 +307,17 @@ notes each token it reads with `readToken`, and `not`, failing right where that 
 ``expected `if`, found 'i'``, as it would had the text held no `if` at all. A literal read inside a
 look ahead is not noted, since the look ahead reads nothing.
 
-        // Notes that a literal expecting `what` was read from `start` to `offset`.
-        readToken(start: int, what: string)
-            if lookingAhead > 0 then return
-            tokenStart = start
-            tokenEnd = offset
-            tokenWanted = what
+      // Notes that a literal expecting `what` was read from `start` to `offset`.
+      readToken(start: int, what: string)
+        if lookingAhead > 0 then return
+        tokenStart = start
+        tokenEnd = offset
+        tokenWanted = what
 
-        // Records the literal that ended at `at`, if one did, as expected where it began: a look ahead
-        // at `at` has refused what follows it.
-        refuseToken(at: int)
-            if tokenEnd == at and tokenStart >= 0 then recordAt(tokenStart, tokenWanted)
+      // Records the literal that ended at `at`, if one did, as expected where it began: a look ahead
+      // at `at` has refused what follows it.
+      refuseToken(at: int)
+        if tokenEnd == at and tokenStart >= 0 then recordAt(tokenStart, tokenWanted)
 
 ### Failure messages
 
@@ -331,30 +331,30 @@ Replacing works in two steps. Before the rule runs, the input notes how many exp
 already recorded at its start. If the rule fails and nothing got further, the ones the rule added
 are dropped and the message takes their place.
 
-        // The number of expectations recorded at offset `at`: -1 when nothing has failed that far yet.
-        expectationsAt(at: int) -> int = if furthest < at then -1 else expectations.length
+      // The number of expectations recorded at offset `at`: -1 when nothing has failed that far yet.
+      expectationsAt(at: int) -> int = if furthest < at then -1 else expectations.length
 
-        // Replaces what was recorded at offset `at` since `mark` (an `expectationsAt(at)` taken before)
-        // by `what`: a failure that got no further than `at` is reported under one name.
-        relabel(at: int, mark: int, what: string)
-            if furthest != at or lookingAhead > 0 then return
-            val keep = if mark < 0 then 0 else mark
-            while expectations.length > keep
-                expectations.remove(expectations.length - 1)
-            expectations.addOne(what)
+      // Replaces what was recorded at offset `at` since `mark` (an `expectationsAt(at)` taken before)
+      // by `what`: a failure that got no further than `at` is reported under one name.
+      relabel(at: int, mark: int, what: string)
+        if furthest != at or lookingAhead > 0 then return
+        val keep = if mark < 0 then 0 else mark
+        while expectations.length > keep
+          expectations.remove(expectations.length - 1)
+        expectations.addOne(what)
 
 A committed failure is final wherever it happened, so `withErrorMessage` replaces everything
 expected at the furthest place.
 
-        // Replaces everything expected at the furthest place reached by `what`.
-        reword(what: string)
-            if lookingAhead > 0 then return
-            if skipping
-                if spaceAt >= 0 then spaceWanted = what
-                return
-            if furthest < 0 then return
-            expectations.clear()
-            expectations.addOne(what)
+      // Replaces everything expected at the furthest place reached by `what`.
+      reword(what: string)
+        if lookingAhead > 0 then return
+        if skipping
+          if spaceAt >= 0 then spaceWanted = what
+          return
+        if furthest < 0 then return
+        expectations.clear()
+        expectations.addOne(what)
 
 ### The result
 
@@ -369,26 +369,26 @@ quoted and escaped, so a newline shows as `'\n'` rather than breaking the messag
 a token stream, the token as the grammar describes it. A failure that expected nothing in
 particular, which happens when a look ahead refuses a character, says only what it found.
 
-        // What a parse that answered `r` reports: its value, or the furthest failure with every distinct
-        // expectation there, an `Error` when a commit point was passed.
-        result[T](r: Option[T]) -> ParseResult[T]
-            r match
-                Some(a) -> Success(a, self)
-                None ->
-                    val at = if furthest < 0 then offset else furthest
-                    val msg = message(at, true)
-                    offset = at
-                    if committed then Error(msg, self) else Failure(msg, self)
+      // What a parse that answered `r` reports: its value, or the furthest failure with every distinct
+      // expectation there, an `Error` when a commit point was passed.
+      result[T](r: Option[T]) -> ParseResult[T]
+        r match
+          Some(a) -> Success(a, self)
+          None ->
+            val at = if furthest < 0 then offset else furthest
+            val msg = message(at, true)
+            offset = at
+            if committed then Error(msg, self) else Failure(msg, self)
 
-        // What a failure at `at` says: everything expected there, when `expected` is set, and what was
-        // found.
-        private message(at: int, expected: bool) -> string
-            val seen = if expected then expectations.distinct else Vector.empty[string]()
-            val there = if at >= length then "end of input" else describeAt(at)
-            seen.length match
-                0 -> s"unexpected $there"
-                1 -> s"expected ${seen(0)}, found $there"
-                _ -> s"expected ${seen.init.mkString(", ")} or ${seen.last}, found $there"
+      // What a failure at `at` says: everything expected there, when `expected` is set, and what was
+      // found.
+      private message(at: int, expected: bool) -> string
+        val seen = if expected then expectations.distinct else Vector.empty[string]()
+        val there = if at >= length then "end of input" else describeAt(at)
+        seen.length match
+          0 -> s"unexpected $there"
+          1 -> s"expected ${seen(0)}, found $there"
+          _ -> s"expected ${seen.init.mkString(", ")} or ${seen.last}, found $there"
 
 ### Recovering from an error
 
@@ -412,40 +412,40 @@ in, with everything the grammar expected there. And one whose resynchronisation 
 the grammar: a statement's skip that will not pass the start of a declaration leaves the error to
 the declaration's rule.
 
-        // Takes the failure of a rule that began at `start` as an error recovered from, skipping from
-        // where it was with `sync`: keeps the error, clears the record of what was expected and the
-        // commit, and answers the error. Answers `None`, the record and the offset as they were, where
-        // the failure is at the end of the text or `sync` fails. `sync` runs the resynchronisation and
-        // answers whether it succeeded.
-        recoverFrom(start: int, sync: () -> bool) -> Option[ParseError]
-            val reached = furthest >= start
-            val at = if reached then furthest else start
-            if at >= length then return None
-            val e = ParseError(message(at, reached), position(at), committed)
-            val failedAt = offset
-            val keptFurthest = furthest
-            val keptExpected = expectations.toList
-            val keptCommitted = committed
-            val mark = found.length
-            if found.lastOption.forall(prev -> prev.pos.offset != e.pos.offset) then found.addOne(e)
-            forget()
-            offset = at
-            if not sync()
-                dropErrors(mark)
-                furthest = keptFurthest
-                expectations.clear()
-                expectations.addAll(keptExpected)
-                committed = keptCommitted
-                offset = failedAt
-                return None
-            forget()
-            Some(e)
+      // Takes the failure of a rule that began at `start` as an error recovered from, skipping from
+      // where it was with `sync`: keeps the error, clears the record of what was expected and the
+      // commit, and answers the error. Answers `None`, the record and the offset as they were, where
+      // the failure is at the end of the text or `sync` fails. `sync` runs the resynchronisation and
+      // answers whether it succeeded.
+      recoverFrom(start: int, sync: () -> bool) -> Option[ParseError]
+        val reached = furthest >= start
+        val at = if reached then furthest else start
+        if at >= length then return None
+        val e = ParseError(message(at, reached), position(at), committed)
+        val failedAt = offset
+        val keptFurthest = furthest
+        val keptExpected = expectations.toList
+        val keptCommitted = committed
+        val mark = found.length
+        if found.lastOption.forall(prev -> prev.pos.offset != e.pos.offset) then found.addOne(e)
+        forget()
+        offset = at
+        if not sync()
+          dropErrors(mark)
+          furthest = keptFurthest
+          expectations.clear()
+          expectations.addAll(keptExpected)
+          committed = keptCommitted
+          offset = failedAt
+          return None
+        forget()
+        Some(e)
 
-        // Clears the record of what was expected, and the commit.
-        private forget()
-            furthest = -1
-            expectations.clear()
-            committed = false
+      // Clears the record of what was expected, and the commit.
+      private forget()
+        furthest = -1
+        expectations.clear()
+        committed = false
 
 An alternative that is abandoned takes the errors it recovered from with it: the grammar tried
 `p | q`, `p` recovered from a mistake and then failed, and `q` read the text instead, so the
@@ -453,25 +453,25 @@ mistake was in a reading of the text that was not kept. The combinators that bac
 many errors there were before they tried, with `errorCount`, and drop the rest with `dropErrors`
 when they go back.
 
-        // The errors recovered from so far, in the order they were met.
-        recovered() -> List[ParseError] = found.toList
+      // The errors recovered from so far, in the order they were met.
+      recovered() -> List[ParseError] = found.toList
 
-        // How many errors have been recovered from.
-        errorCount() -> int = found.length
+      // How many errors have been recovered from.
+      errorCount() -> int = found.length
 
-        // Drops the errors recovered from after the first `count`.
-        dropErrors(count: int)
-            while found.length > count
-                found.remove(found.length - 1)
+      // Drops the errors recovered from after the first `count`.
+      dropErrors(count: int)
+        while found.length > count
+          found.remove(found.length - 1)
 
-        // Takes out the errors recovered from after the first `count`, answering them.
-        takeErrors(count: int) -> List[ParseError]
-            val taken = found.drop(count).toList
-            dropErrors(count)
-            taken
+      // Takes out the errors recovered from after the first `count`, answering them.
+      takeErrors(count: int) -> List[ParseError]
+        val taken = found.drop(count).toList
+        dropErrors(count)
+        taken
 
-        // Adds `es` to the errors recovered from.
-        addErrors(es: List[ParseError]) = found.addAll(es)
+      // Adds `es` to the errors recovered from.
+      addErrors(es: List[ParseError]) = found.addAll(es)
 
 ## The text
 
@@ -486,28 +486,28 @@ the grammar that started the parse, as `RegexParsers` in `parser.lavin` describe
     // Text a parser reads: the reader whose offset is a byte offset into `source`, with the white space
     // skipped before each token.
     class Input(val source: string, val whiteSpace: Option[Parser[unit]] = Some(spaces)): Reader()
-        // The last position worked out, from which the next one is counted when it lies further on.
-        private var known = Position(0, 1, 1)
+      // The last position worked out, from which the next one is counted when it lies further on.
+      private var known = Position(0, 1, 1)
 
-        // The text's length in bytes.
-        override length -> int = source.byteLength
+      // The text's length in bytes.
+      override length -> int = source.byteLength
 
-        // The character at `offset`, which traps at the end of the text.
-        first() -> char = source.charAt(offset)
+      // The character at `offset`, which traps at the end of the text.
+      first() -> char = source.charAt(offset)
 
-        // The character at `at`, quoted and escaped.
-        override describeAt(at: int) -> string = debug(source.charAt(at))
+      // The character at `at`, quoted and escaped.
+      override describeAt(at: int) -> string = debug(source.charAt(at))
 
-        // Moves past the character at `offset`.
-        override skipOne() = offset += width(first())
+      // Moves past the character at `offset`.
+      override skipOne() = offset += width(first())
 
-        // Whether a white space parser was given.
-        override hasWhiteSpace() -> bool = whiteSpace.isDefined
+      // Whether a white space parser was given.
+      override hasWhiteSpace() -> bool = whiteSpace.isDefined
 
-        // Runs the white space parser, answering whether it succeeded.
-        override runWhiteSpace() -> bool = whiteSpace match
-            Some(ws) -> ws.run(self) is Some(_)
-            None -> true
+      // Runs the white space parser, answering whether it succeeded.
+      override runWhiteSpace() -> bool = whiteSpace match
+        Some(ws) -> ws.run(self) is Some(_)
+        None -> true
 
 ### Lines and columns
 
@@ -519,20 +519,20 @@ the next one is further along, so positions asked for in order cost one pass ove
 A column counts characters. In UTF-8 every byte of the form `10xxxxxx` continues a character, so a
 character starts at every other byte, and only those advance the column.
 
-        // The position of byte offset `at`, counted from the last position worked out when `at` lies
-        // after it, so positions asked for in order cost one pass over the text.
-        override position(at: int) -> Position
-            val from = if at >= known.offset then known else Position(0, 1, 1)
-            var i = from.offset
-            var line = from.line
-            var column = from.column
-            while i < at
-                int(source.byteAt(i)) match
-                    0x0a ->
-                        line += 1
-                        column = 1
-                    0x80..0xbf -> ()
-                    _ -> column += 1
-                i += 1
-            known = Position(at, line, column)
-            known
+      // The position of byte offset `at`, counted from the last position worked out when `at` lies
+      // after it, so positions asked for in order cost one pass over the text.
+      override position(at: int) -> Position
+        val from = if at >= known.offset then known else Position(0, 1, 1)
+        var i = from.offset
+        var line = from.line
+        var column = from.column
+        while i < at
+          int(source.byteAt(i)) match
+            0x0a ->
+              line += 1
+              column = 1
+            0x80..0xbf -> ()
+            _ -> column += 1
+          i += 1
+        known = Position(at, line, column)
+        known

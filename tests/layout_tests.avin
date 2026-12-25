@@ -5,8 +5,8 @@ module tests
 // with `.`, holds line ends inside brackets and keeps its comments as trivia. `Blocks`, in
 // `blocks.avin`, is the same rule over another token type with every default.
 import dev.avinlang.parsing.{
-  LaidOut, Layout, Margin, Misaligned, Parser, Position, RegexParsers, TabIndent, UnevenIndent, elem, ident, lineBreak,
-  literal, margin, parse, rep, repsep, spanned
+  LaidOut, Layout, Margin, Misaligned, Parser, Position, RegexParsers, TabIndent, UnevenIndent,
+  elem, ident, lineBreak, literal, margin, parse, rep, repsep, spanned
 }
 
 // The tokens of the test language. A `Mark` begins each line; `Nl`, `In` and `Out` are what a
@@ -56,18 +56,21 @@ impl Lx
 object LxText: RegexParsers
   override whiteSpace() -> Parser[unit] = rep(elem("space", c -> c == ' ' or c == '\t')) ^^^ ()
 
-  lazy val word: Parser[Lx] = spanned(
-    elem("letter", c -> c.isLetterOrDigit or c == '_') ~ rep(elem("letter", c -> c.isLetterOrDigit or c == '_'))
-  ) ^^ (s -> Term((s.value.0 :: s.value.1).mkString(""), s.start, s.end))
-  lazy val note: Parser[Lx] = spanned(
-    elem('#') ~> rep(elem("comment", c -> c != '\n' and c != '\r'))
-  ) ^^ (s -> Note(s"#${s.value.mkString("")}", s.start, s.end))
+  lazy val word: Parser[Lx] = spanned(elem("letter", c -> c.isLetterOrDigit or c == '_')
+    ~ rep(elem("letter", c -> c.isLetterOrDigit or c == '_')))
+    ^^ (s -> Term((s.value.0 :: s.value.1).mkString(""), s.start, s.end))
+  lazy val note: Parser[Lx] = spanned(elem('#')
+    ~> rep(elem("comment", c -> c != '\n' and c != '\r')))
+    ^^ (s -> Note(s"#${s.value.mkString("")}", s.start, s.end))
   lazy val dots: Parser[Lx] = spanned(literal("..")) ^^ (s -> Punct(s.value, s.start, s.end))
-  lazy val punct: Parser[Lx] = spanned(
-    elem("punctuation", c -> not (c == ' ' or c == '\t' or c == '\n' or c == '\r' or c.isLetterOrDigit))
-  ) ^^ (s -> Punct(s"${s.value}", s.start, s.end))
+  lazy val punct: Parser[Lx] = spanned(elem(
+    "punctuation",
+    c -> not (c == ' ' or c == '\t' or c == '\n' or c == '\r' or c.isLetterOrDigit),
+  ))
+    ^^ (s -> Punct(s"${s.value}", s.start, s.end))
   lazy val item: Parser[Lx] = note | word | dots | punct
-  lazy val line: Parser[List[Lx]] = (margin ^^ (m -> Mark(m))) ~ rep(item) ^^ (match (m, ts) -> m :: ts)
+  lazy val line: Parser[List[Lx]] = (margin ^^ (m -> Mark(m))) ~ rep(item)
+    ^^ (match (m, ts) -> m :: ts)
   lazy val lines: Parser[List[List[Lx]]] = repsep(line, lineBreak)
 
 // Two columns a block, a line beginning `.` carries on the one above, brackets hold line ends, and
@@ -83,8 +86,10 @@ object LxLayout: Layout[Lx]
   override tokenEnd(t: Lx) -> Position = t.ends
   override step() -> int = 2
   override continues(t: Lx) -> bool = t is Punct(".", _, _)
-  override opens(t: Lx) -> bool = t is Punct("(", _, _) or t is Punct("[", _, _) or t is Punct("{", _, _)
-  override closes(t: Lx) -> bool = t is Punct(")", _, _) or t is Punct("]", _, _) or t is Punct("}", _, _)
+  override opens(t: Lx) -> bool =
+    t is Punct("(", _, _) or t is Punct("[", _, _) or t is Punct("{", _, _)
+  override closes(t: Lx) -> bool =
+    t is Punct(")", _, _) or t is Punct("]", _, _) or t is Punct("}", _, _)
   override trivia(t: Lx) -> bool = t is Note(_, _, _)
 
 // The same tokens with every default: any deeper indentation opens a block, no line continues
@@ -100,15 +105,12 @@ object LooseLayout: Layout[Lx]
   override tokenEnd(t: Lx) -> Position = t.ends
 
 // `text` lexed into marked lines and laid out by `rules`.
-laid(rules: Layout[Lx], text: string) -> LaidOut[Lx] = rules.layout(
-  LxText.parseAll(LxText.lines, text).get().flatMap(l -> l).toVector,
-  endOfText(text)
-)
+laid(rules: Layout[Lx], text: string) -> LaidOut[Lx] =
+  rules.layout(LxText.parseAll(LxText.lines, text).get().flatMap(l -> l).toVector, endOfText(text))
 
 // A layout's tokens as the tests show them, then each error.
-render(r: LaidOut[Lx]) -> string = (
-  r.tokens.map(t -> t.shown).mkString(" ") :: r.errors.map(e -> s"$e")
-).mkString(" | ")
+render(r: LaidOut[Lx]) -> string = (r.tokens.map(t -> t.shown).mkString(" ")
+  :: r.errors.map(e -> s"$e")).mkString(" | ")
 
 // `text` laid out by `LxLayout`, shown.
 out(text: string) -> string = render(laid(LxLayout, text))
@@ -117,7 +119,8 @@ out(text: string) -> string = render(laid(LxLayout, text))
 loose(text: string) -> string = render(laid(LooseLayout, text))
 
 // Each token `text` lays out to by `LxLayout`, and where it begins.
-places(text: string) -> string = laid(LxLayout, text).tokens.map(t -> s"${t.shown}@${t.begins}").mkString(" ")
+places(text: string) -> string =
+  laid(LxLayout, text).tokens.map(t -> s"${t.shown}@${t.begins}").mkString(" ")
 
 @test("a margin is the spaces and tabs a line begins with, read without skipping white space")
 margins()
@@ -140,7 +143,10 @@ lineBreaks()
   assertEq(LxText.parse(lineBreak, "  \nx").next().offset, 3)
   assertEq(shown(LxText.parse(lineBreak, "x")), "failure 1:1: expected end of line, found 'x'")
   assertEq(shown(LxText.parse(lineBreak, "\r")), "failure 1:1: expected end of line, found '\\r'")
-  assertEq(shown(LxText.parse(lineBreak, "")), "failure 1:1: expected end of line, found end of input")
+  assertEq(
+    shown(LxText.parse(lineBreak, "")),
+    "failure 1:1: expected end of line, found end of input",
+  )
 
 @test("spanned gives a value where it began, after white space, and where it ended")
 spans()
@@ -176,7 +182,10 @@ oneLine()
 @test("the end of the text closes every open block, at the end")
 endClosesBlocks()
   assertEq(out("a\n  b\n    c"), "a NL IN b NL IN c NL OUT OUT")
-  assertEq(places("a\n  b\n    c\n"), "a@1:1 NL@1:2 IN@2:3 b@2:3 NL@2:4 IN@3:5 c@3:5 NL@3:6 OUT@4:1 OUT@4:1")
+  assertEq(
+    places("a\n  b\n    c\n"),
+    "a@1:1 NL@1:2 IN@2:3 b@2:3 NL@2:4 IN@3:5 c@3:5 NL@3:6 OUT@4:1 OUT@4:1",
+  )
   assertEq(out("a\n  b\n    c\n      d\n\n\n"), "a NL IN b NL IN c NL IN d NL OUT OUT OUT")
   val r = laid(LxLayout, "a\n  b")
   assertEq(r.tokens(r.tokens.length - 1).begins.offset, 5)
@@ -186,7 +195,7 @@ dedentSeveral()
   assertEq(out("a\n  b\n    c\n      d\ne"), "a NL IN b NL IN c NL IN d NL OUT OUT OUT e NL")
   assertEq(
     places("a\n  b\n    c\nd"),
-    "a@1:1 NL@1:2 IN@2:3 b@2:3 NL@2:4 IN@3:5 c@3:5 NL@3:6 OUT@4:1 OUT@4:1 d@4:1 NL@4:2"
+    "a@1:1 NL@1:2 IN@2:3 b@2:3 NL@2:4 IN@3:5 c@3:5 NL@3:6 OUT@4:1 OUT@4:1 d@4:1 NL@4:2",
   )
   assertEq(out("a\n  b\n    c\n  d\ne"), "a NL IN b NL IN c NL OUT d NL OUT e NL")
   assertEq(out("a\n  b\nc\n  d"), "a NL IN b NL OUT c NL IN d NL OUT")
@@ -196,19 +205,19 @@ dedentSeveral()
 misaligned()
   assertEq(
     out("a\n  b\n    c\n   d\n   e\nf"),
-    "a NL IN b NL IN c NL d NL e NL OUT OUT f NL | 4:1: this line's indentation, 3, lines up with no enclosing block: its block is indented 4 and the one outside it 2"
+    "a NL IN b NL IN c NL d NL e NL OUT OUT f NL | 4:1: this line's indentation, 3, lines up with no enclosing block: its block is indented 4 and the one outside it 2",
   )
   assertEq(
     out("a\n  b\n    c\n      d\n   e"),
-    "a NL IN b NL IN c NL IN d NL OUT e NL OUT OUT | 5:1: this line's indentation, 3, lines up with no enclosing block: its block is indented 4 and the one outside it 2"
+    "a NL IN b NL IN c NL IN d NL OUT e NL OUT OUT | 5:1: this line's indentation, 3, lines up with no enclosing block: its block is indented 4 and the one outside it 2",
   )
   assertEq(
     out("a\n  b\n c\nd"),
-    "a NL IN b NL c NL OUT d NL | 3:1: this line's indentation, 1, lines up with no enclosing block: its block is indented 2 and the one outside it 0"
+    "a NL IN b NL c NL OUT d NL | 3:1: this line's indentation, 1, lines up with no enclosing block: its block is indented 2 and the one outside it 0",
   )
   assertEq(
     loose("a\n    b\n  c"),
-    "a NL IN b NL c NL OUT | 3:1: this line's indentation, 2, lines up with no enclosing block: its block is indented 4 and the one outside it 0"
+    "a NL IN b NL c NL OUT | 3:1: this line's indentation, 2, lines up with no enclosing block: its block is indented 4 and the one outside it 0",
   )
   val r = laid(LxLayout, "a\n  b\n c")
   assertEq(r.errors(0) is Misaligned(_, 2, 0), true)
@@ -217,16 +226,22 @@ misaligned()
 
 @test("a block indented other than the step is an error, and opens where its line is")
 unevenStep()
-  assertEq(out("a\n   b"), "a NL IN b NL OUT | 2:1: this line is indented 3 past its block, and a block is indented 2")
+  assertEq(
+    out("a\n   b"),
+    "a NL IN b NL OUT | 2:1: this line is indented 3 past its block, and a block is indented 2",
+  )
   assertEq(
     out("a\n    b\n      c"),
-    "a NL IN b NL IN c NL OUT OUT | 2:1: this line is indented 4 past its block, and a block is indented 2"
+    "a NL IN b NL IN c NL OUT OUT | 2:1: this line is indented 4 past its block, and a block is indented 2",
   )
   assertEq(
     out("a\n b\n  c"),
-    "a NL IN b NL IN c NL OUT OUT | 2:1: this line is indented 1 past its block, and a block is indented 2 | 3:1: this line is indented 1 past its block, and a block is indented 2"
+    "a NL IN b NL IN c NL OUT OUT | 2:1: this line is indented 1 past its block, and a block is indented 2 | 3:1: this line is indented 1 past its block, and a block is indented 2",
   )
-  assertEq(out("   a"), "IN a NL OUT | 1:1: this line is indented 3 past its block, and a block is indented 2")
+  assertEq(
+    out("   a"),
+    "IN a NL OUT | 1:1: this line is indented 3 past its block, and a block is indented 2",
+  )
   assertEq(loose("a\n   b\n         c"), "a NL IN b NL IN c NL OUT OUT")
   assertEq(laid(LxLayout, "a\n   b").errors(0) is UnevenIndent(_, 0, 2), true)
 
@@ -240,7 +255,7 @@ tabs()
   assertEq(out("a\tb"), "a b NL")
   assertEq(
     loose("a\n\t\tb\n\t\tc"),
-    "a NL IN b NL c NL OUT | 2:1: indentation uses a tab | 3:1: indentation uses a tab"
+    "a NL IN b NL c NL OUT | 2:1: indentation uses a tab | 3:1: indentation uses a tab",
   )
   assertEq(laid(LxLayout, "a\n\tb").errors(0) is TabIndent(_), true)
 
@@ -269,7 +284,7 @@ bracketsHoldLineEnds()
   assertEq(out("f(\n\ta)"), "f ( a ) NL")
   assertEq(
     out("f(\n   a)\n   b"),
-    "f ( a ) NL IN b NL OUT | 3:1: this line is indented 3 past its block, and a block is indented 2"
+    "f ( a ) NL IN b NL OUT | 3:1: this line is indented 3 past its block, and a block is indented 2",
   )
   assertEq(out(")\na"), ") NL a NL")
   assertEq(out("f(\n  a"), "f ( a NL")
@@ -296,12 +311,15 @@ crlf()
 
 @test("lines holding Unicode are placed by character, and their margins by column")
 unicode()
-  assertEq(places("ñame\n  ü = π\nß"), "ñame@1:1 NL@1:5 IN@2:3 ü@2:3 =@2:5 π@2:7 NL@2:8 OUT@3:1 ß@3:1 NL@3:2")
+  assertEq(
+    places("ñame\n  ü = π\nß"),
+    "ñame@1:1 NL@1:5 IN@2:3 ü@2:3 =@2:5 π@2:7 NL@2:8 OUT@3:1 ß@3:1 NL@3:2",
+  )
   assertEq(laid(LxLayout, "ñame\nb").tokens(1).begins.offset, 5)
   assertEq(out("日本\n  語\n    .続く"), "日本 NL IN 語 . 続く NL OUT")
   assertEq(
     out("a\n  ü\n   é"),
-    "a NL IN ü NL IN é NL OUT OUT | 3:1: this line is indented 1 past its block, and a block is indented 2"
+    "a NL IN ü NL IN é NL OUT OUT | 3:1: this line is indented 1 past its block, and a block is indented 2",
   )
 
 @test("every indentation error in a text is reported in order, and the layout carries on")
@@ -309,7 +327,7 @@ errorsInOrder()
   val r = laid(LxLayout, "a\n\tb\n   c\n d\ne")
   assertEq(
     render(r),
-    "a NL IN b NL IN c NL OUT d NL OUT e NL | 2:1: indentation uses a tab | 3:1: this line is indented 1 past its block, and a block is indented 2 | 4:1: this line's indentation, 1, lines up with no enclosing block: its block is indented 2 and the one outside it 0"
+    "a NL IN b NL IN c NL OUT d NL OUT e NL | 2:1: indentation uses a tab | 3:1: this line is indented 1 past its block, and a block is indented 2 | 4:1: this line's indentation, 1, lines up with no enclosing block: its block is indented 2 and the one outside it 0",
   )
   assertEq(r.errors.map(e -> e.pos().offset).mkString(","), "2,5,10")
   assertEq(r.errors.map(e -> s"${e.margin().text}").mkString(" "), "2:2 3:4 4:2")
