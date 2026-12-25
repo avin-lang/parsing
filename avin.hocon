@@ -1,7 +1,7 @@
 package {
   name = "parsing"
-  version = "0.7.1"
-  avin = "0.0.82"
+  version = "0.7.2"
+  avin = "0.0.83"
   description = "Parser combinators: grammars written as Avin expressions over small parsers"
 }
 

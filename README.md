@@ -25,7 +25,7 @@ Name it in your package's `avin.hocon`:
 
 ```hocon
 dependencies {
-  parsing { git = "github.com/avin-lang/parsing", version = "0.7.1" }
+  parsing { git = "github.com/avin-lang/parsing", version = "0.7.2" }
 }
 ```
 
